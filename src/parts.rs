@@ -48,3 +48,41 @@ impl mod_api::BlockEntityPart for TownHallWorker {
         support::on_hall_tick(host, event.pos);
     }
 }
+
+/// The Warehouse's window: its block's menu (the racks' 27 slots, named by the block's
+/// container) laid out as the chest screen it is. The menu type is a content declaration and
+/// the server's clicks run on the game's own menu engine; this Part is the client half, the
+/// slots' positions.
+pub(crate) struct WarehouseWindow;
+
+#[mod_api::horizon_part]
+impl mod_api::BlockPart for WarehouseWindow {}
+
+#[mod_api::horizon_part]
+impl mod_api::BlockEntityPart for WarehouseWindow {
+    /// The storage screen: three rows of nine rack slots over the player's inventory.
+    fn screen(
+        &self,
+        _host: &dyn mod_api::Host,
+        event: &mut mod_api::ScreenEvent<'_>,
+    ) -> Option<mod_api::Screen> {
+        if event.block != crate::runtime::WAREHOUSE_HUT {
+            return None;
+        }
+        let slots = (0..crate::runtime::WAREHOUSE_MENU_SLOTS)
+            .map(|slot| {
+                let x = 8.0 + 18.0 * (slot % 9) as f32;
+                let y = 18.0 + 18.0 * (slot / 9) as f32;
+                Some([x, y])
+            })
+            .collect();
+        Some(mod_api::Screen {
+            width: 176.0,
+            height: 166.0,
+            slots,
+            inventory_y: 84.0,
+            inventory_x: 8.0,
+            ..mod_api::Screen::default()
+        })
+    }
+}

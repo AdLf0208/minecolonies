@@ -18,6 +18,8 @@ pub const MIN_COLONY_DISTANCE_CHUNKS: i32 = 8;
 pub const INITIAL_COLONY_SIZE_CHUNKS: i32 = 4;
 /// `ServerConfiguration.maxColonySize` default 20 (`ServerConfiguration.java:164`).
 pub const MAX_COLONY_SIZE_CHUNKS: i32 = 20;
+/// The highest building level: upstream's buildings are levels 1-5 (`AbstractBuilding`).
+pub const MAX_BUILDING_LEVEL: i32 = 5;
 /// The rename field's `maxlength` (`windowtownhallnameentry.xml`).
 pub const MAX_NAME_CHARS: usize = 25;
 /// `EntityAIWorkFarmer.DEFAULT_DELAY`, at skill 0 (`EntityAIWorkFarmer.java:85`).
@@ -32,6 +34,50 @@ pub const FARMER_STRIDE: f64 = 0.6;
 pub const LUMBERJACK_DELAY_TICKS: u64 = 40;
 /// The miner's work tick: the same 40 ticks at skill 0.
 pub const MINER_DELAY_TICKS: u64 = 40;
+/// The guard's work tick: the same 40 ticks at skill 0.
+pub const GUARD_DELAY_TICKS: u64 = 40;
+/// The cook's work tick: the same 40 ticks at skill 0.
+pub const COOK_DELAY_TICKS: u64 = 40;
+/// A cook serves a citizen it can reach without another step (the courier's shape: the Waiter
+/// hands the meal over at arm's length).
+pub const COOK_REACH: f64 = 2.5;
+/// The cook's stride per work tick, in blocks: it walks to the citizen it serves.
+pub const COOK_STRIDE: f64 = 0.6;
+/// The sawmill's work tick: the same 40 ticks at skill 0.
+pub const SAWMILL_DELAY_TICKS: u64 = 40;
+/// The stonemason's work tick: the same 40 ticks at skill 0.
+pub const STONEMASON_DELAY_TICKS: u64 = 40;
+/// The builder's work tick: the same 40 ticks at skill 0.
+pub const BUILDER_DELAY_TICKS: u64 = 40;
+/// A builder acts on a hut it can reach without taking another step (the farmer's shape).
+pub const BUILDER_REACH: f64 = 2.5;
+/// The builder's stride per work tick, in blocks.
+pub const BUILDER_STRIDE: f64 = 0.6;
+/// How far around itself a builder looks for a hut to raise; the colony's own radius is
+/// checked too.
+pub const BUILDER_SEARCH: i32 = 16;
+/// The courier's work tick: the same 40 ticks at skill 0 (`EntityAIWorkDeliveryman`).
+pub const DELIVERYMAN_DELAY_TICKS: u64 = 40;
+/// A courier hands an item over to a citizen it can reach without another step (the farmer's
+/// shape).
+pub const DELIVERY_REACH: f64 = 2.5;
+/// The courier's stride per work tick, in blocks.
+pub const DELIVERY_STRIDE: f64 = 0.6;
+/// The wall blocks one ring takes: the hut's own block, one per build step.
+pub const BUILD_STEPS: u32 = 8;
+/// The ring's offsets from the hut block: its eight horizontal neighbours, in the order the
+/// build steps fill them (clockwise from east). The ring is the port's own documented deviation
+/// for the jar's `blueprints/**`, which are All Rights Reserved art and are never carried.
+pub const BUILD_RING: [(i32, i32); 8] = [
+    (1, 0),
+    (1, 1),
+    (0, 1),
+    (-1, 1),
+    (-1, 0),
+    (-1, -1),
+    (0, -1),
+    (1, -1),
+];
 /// A lumberjack acts on a log it can reach without taking another step (the farmer's shape).
 pub const LUMBERJACK_REACH: f64 = 2.5;
 /// The lumberjack's stride per work tick, in blocks.
@@ -42,6 +88,17 @@ pub const LUMBERJACK_SEARCH: i32 = 16;
 pub const TREE_REACH_UP: i32 = 32;
 /// How far below it the cluster is followed (a trunk may start in a hole).
 pub const TREE_REACH_DOWN: i32 = 8;
+/// A guard strikes a mob it can reach without taking another step (the farmer's shape).
+pub const GUARD_REACH: f64 = 2.5;
+/// The guard's stride per work tick, in blocks.
+pub const GUARD_STRIDE: f64 = 0.6;
+/// How far around itself a guard looks for a hostile mob; the colony's own radius is checked too.
+pub const GUARD_SEARCH: i32 = 16;
+/// How far above or below it a guard sees a mob: one beside it on the floor, not one on a roof.
+pub const GUARD_HEIGHT: i32 = 2;
+/// One iron-sword hit: vanilla's base attack damage (1) plus the iron sword's +5 modifier
+/// (`minecraft:iron_sword`, 26.3's `items.json`).
+pub const GUARD_DAMAGE: f32 = 6.0;
 /// The most logs one cluster may hold, so a wall of logs cannot make one work tick scan a forest.
 pub const MAX_TREE_LOGS: usize = 64;
 /// The empty block.
@@ -58,9 +115,60 @@ pub const FARMER_HUT: &str = "minecolonies:blockhutfarmer";
 pub const LUMBERJACK_HUT: &str = "minecolonies:blockhutlumberjack";
 /// The mine block (`block.minecolonies.blockhutminer`, *Mine*): the building a miner's job needs.
 pub const MINER_HUT: &str = "minecolonies:blockhutminer";
+/// The guard tower (`block.minecolonies.blockhutguardtower`, *Guard Tower*): the building a
+/// guard's job needs.
+pub const GUARD_HUT: &str = "minecolonies:blockhutguardtower";
+/// The dining hall (`block.minecolonies.blockhutcook`, upstream's *Dining Hall*): the building a
+/// cook's job needs.
+pub const COOK_HUT: &str = "minecolonies:blockhutcook";
+/// The sawmill (`block.minecolonies.blockhutsawmill`): the building a sawmill's job needs.
+///
+/// Upstream has **no single crafter hut**: `AbstractJobCrafter` is the base class of the
+/// sawmill, the stonemason, the blacksmith and the other crafting jobs, and there is no
+/// `blockhutcrafter` block and no `crafter` job id in the jar. The sawmill is the first crafter
+/// the game's own tutorial builds (*"Build the Sawmill to start your crafting experience"*), so
+/// it is the family's representative here.
+pub const SAWMILL_HUT: &str = "minecolonies:blockhutsawmill";
+/// The stonemason's hut (`block.minecolonies.blockhutstonemason`, *Stonemason's Hut*): the
+/// crafter family's second hut, whose own recipes are the two-input ones.
+pub const STONEMASON_HUT: &str = "minecolonies:blockhutstonemason";
+/// The Courier's Hut (`block.minecolonies.blockhutdeliveryman`, *Courier's Hut*): the building
+/// the deliveryman job needs (`BuildingDeliveryman`, `JobDeliveryman` in the jar).
+pub const DELIVERYMAN_HUT: &str = "minecolonies:blockhutdeliveryman";
+/// The Builder's Hut (`block.minecolonies.blockhutbuilder`, *Builder's Hut*): the building the
+/// builder job needs (`BuildingBuilder`, `JobBuilder` in the jar). Upstream's builder may raise
+/// other huts from level 0 before its own exists; this port's building rule is uniform, so the
+/// builder needs its own hut like every other working job.
+pub const BUILDER_HUT: &str = "minecolonies:blockhutbuilder";
+/// The Warehouse (`block.minecolonies.blockhutwarehouse`, *Warehouse*): no job is assigned to
+/// it, but the colony's couriers use it as a second store
+/// (`com.minecolonies.coremod.info.warehouse.0`: *"There are no workers assigned to the
+/// Warehouse, but Couriers use the Warehouse."*).
+pub const WAREHOUSE_HUT: &str = "minecolonies:blockhutwarehouse";
+/// The Warehouse's item slots: one rack row per level in spirit, but this port carries a fixed
+/// store (three rows of nine), the same size as a request window.
+pub const WAREHOUSE_SLOTS: usize = 27;
+/// The Warehouse's own menu type, declared in `data/minecolonies/horizon/menu/warehouse.json`:
+/// the window a player opens on the block (upstream's `WarehouseOptionsModuleWindow` over the
+/// racks).
+pub const WAREHOUSE_MENU_ID: &str = "minecolonies:warehouse";
+/// The Warehouse menu's container slots: the racks' own count, so the window shows every slot
+/// the courier can reach.
+pub const WAREHOUSE_MENU_SLOTS: usize = WAREHOUSE_SLOTS;
 /// Every hut this port carries: the block-entity registration, the marker's check and the break
 /// handler all read this one list, so a new job's building is added in one place.
-pub const HUTS: [&str; 3] = [FARMER_HUT, LUMBERJACK_HUT, MINER_HUT];
+pub const HUTS: [&str; 10] = [
+    FARMER_HUT,
+    LUMBERJACK_HUT,
+    MINER_HUT,
+    GUARD_HUT,
+    COOK_HUT,
+    SAWMILL_HUT,
+    STONEMASON_HUT,
+    BUILDER_HUT,
+    DELIVERYMAN_HUT,
+    WAREHOUSE_HUT,
+];
 /// The lumberjack's trade tool: an axe (`com.minecolonies.coremod.tooltype.axe`), at the iron
 /// tier the port's requests name. The lumberjack's hut recipe puts a *wooden* axe in the trade's
 /// tool slot; a tool request names one item, and the port carries one tier.
@@ -68,10 +176,16 @@ pub const LUMBERJACK_TOOL: &str = "minecraft:iron_axe";
 /// The miner's trade tool: a pickaxe (`com.minecolonies.coremod.tooltype.pickaxe`), the same
 /// tier rule as the lumberjack's.
 pub const MINER_TOOL: &str = "minecraft:iron_pickaxe";
+/// The guard's trade tool: a sword (`com.minecolonies.coremod.tooltype.sword`), the same iron tier.
+pub const GUARD_TOOL: &str = "minecraft:iron_sword";
 /// The farmer's trade tool: the scythe this port carries. Upstream's request system asks for a
 /// tool class; the port's farmer harvests with its own scythe, which is the item's first
 /// behaviour.
 pub const FARMER_TOOL: &str = "minecolonies:scythe";
+/// The blade of the scythe's carried recipe (`data/minecolonies/recipe/scythe.json`: `I`).
+pub const IRON_INGOT: &str = "minecraft:iron_ingot";
+/// The shaft of the scythe's carried recipe (the same file: `S`).
+pub const STICK: &str = "minecraft:stick";
 /// A citizen's full saturation: 60 (`ICitizenData.MAX_SATURATION`). A new citizen starts full
 /// (`CitizenData.java:526`) and the value saves with the citizen (`TAG_SATURATION`, `:1337`,
 /// `:1460`).
@@ -81,11 +195,84 @@ pub const MAX_SATURATION: u8 = 60;
 /// `AbstractEntityCitizen.decreaseSaturationForAction`); this slice spends one whole point on the
 /// citizen's own work tick and states that as its rule (`notes.md`).
 pub const SATURATION_STEP: u8 = 1;
+/// A colony's full happiness: 10 (`HappinessConstants.MAX_HAPPINESS`). Upstream derives the
+/// town hall's overall happiness as the average of its citizens' weighted modifier values
+/// (`Colony.getOverallHappiness`, `CitizenHappinessHandler`); this slice keeps one colony mood,
+/// moved by its citizens' hunger and meals, and reads it back from the saved record.
+pub const MAX_HAPPINESS: u8 = 10;
+/// The waves one colony raid runs. Upstream's raids are a series of waves of raiders that
+/// attack a colony (`RaidManager`, the raid events under `core/colony/events/raid/`); this
+/// slice runs three, the number the game's own raid bar counts on easy.
+pub const RAID_WAVES: u32 = 3;
+/// The raiders one wave brings. Upstream's raider entities are the mod's own types with their
+/// own models, which are jar art this port may not carry, so a wave is a vanilla monster.
+pub const RAID_WAVE_SIZE: u32 = 3;
+/// How a colony without a raid reads in `colony info` and the raid command.
+pub const NO_RAID: &str = "no raid";
 /// The food a hungry citizen asks its colony for. Upstream's request names a food class with a
 /// minimum nutrition (`api/colony/requestsystem/requestable/Food.java`,
 /// `StandardRequests$FoodRequest`); a colony that carries one depth names one item, as the tool
 /// request does.
 pub const FOOD: &str = "minecraft:bread";
+/// The name a pickup request's row carries: the colony's courier is the town hall itself
+/// (upstream's deliveryman job is not carried), so no citizen is named.
+pub const COURIER: &str = "Courier";
+/// The request GUI's menu type, declared in `data/minecolonies/horizon/menu/requests.json`.
+pub const REQUEST_MENU_ID: &str = "minecolonies:requests";
+/// The menu's container slots: three rows of nine, room for every citizen's request
+/// (`MAX_CITIZENS` is 16).
+pub const REQUEST_MENU_SLOTS: usize = 27;
+/// The window's title: the jar's own `com.minecolonies.coremod.gui.citizen.requesttitle`
+/// ("Requests"), the citizen request window's title.
+pub const REQUEST_MENU_TITLE: &str = "Requests";
+/// The citizen's own request window's menu type, declared in
+/// `data/minecolonies/horizon/menu/citizen_requests.json`: upstream's `RequestWindowCitizen`
+/// is a window of its own, listing one citizen's requests rather than the colony's.
+pub const CITIZEN_REQUEST_MENU_ID: &str = "minecolonies:citizen_requests";
+/// The wheat one bake takes from the colony's store: three wheat make one bread, so the colony's
+/// cook turns what it stores into what its citizens need.
+pub const COOK_WHEAT: u32 = 3;
+/// The log one sawmill craft takes from the colony's store.
+pub const SAWMILL_LOGS: u32 = 1;
+/// The planks one sawmill craft puts back: vanilla's one log to four planks, the recipe the
+/// carpenter's sawmill exists to automate.
+pub const SAWMILL_PLANKS: u32 = 4;
+/// The log the sawmill works (the tree the lumberjack fells is oak).
+pub const OAK_LOG: &str = "minecraft:oak_log";
+/// The planks a sawmill craft makes.
+pub const OAK_PLANKS: &str = "minecraft:oak_planks";
+/// The cobblestone one sandstone takes: the stonemason's first input
+/// (`data/minecolonies/crafterrecipes/stonemason/sandstone.json`).
+pub const STONEMASON_COBBLESTONE: u32 = 1;
+/// The sand one sandstone takes: the stonemason's second input.
+pub const STONEMASON_SAND: u32 = 1;
+/// The sandstone one stonemason craft makes.
+pub const STONEMASON_SANDSTONE: u32 = 1;
+/// The stonemason's first input, as the jar's recipe names it.
+pub const COBBLESTONE: &str = "minecraft:cobblestone";
+/// The stonemason's second input.
+pub const SAND: &str = "minecraft:sand";
+/// The stonemason's product.
+pub const SANDSTONE: &str = "minecraft:sandstone";
+/// The ender pearl the stonemason's end_stone recipe takes
+/// (`data/minecolonies/crafterrecipes/stonemason/end_stone.json`).
+pub const ENDER_PEARL: &str = "minecraft:ender_pearl";
+/// The stonemason's end_stone product.
+pub const END_STONE: &str = "minecraft:end_stone";
+/// The prismarine shard the stonemason's prismarine and prismarine-bricks recipes take
+/// (`data/minecolonies/crafterrecipes/stonemason/prismarine.json`, `prismarine_bricks.json`).
+pub const PRISMARINE_SHARD: &str = "minecraft:prismarine_shard";
+/// The stone bricks the stonemason's prismarine-bricks recipe takes.
+pub const STONE_BRICKS: &str = "minecraft:stone_bricks";
+/// The red sand the stonemason's red-sandstone recipe takes
+/// (`data/minecolonies/crafterrecipes/stonemason/red_sandstone.json`).
+pub const RED_SAND: &str = "minecraft:red_sand";
+/// The stonemason's prismarine product.
+pub const PRISMARINE: &str = "minecraft:prismarine";
+/// The stonemason's prismarine-bricks product.
+pub const PRISMARINE_BRICKS: &str = "minecraft:prismarine_bricks";
+/// The stonemason's red-sandstone product.
+pub const RED_SANDSTONE: &str = "minecraft:red_sandstone";
 /// The citizen's content entity type.
 pub const CITIZEN: &str = "minecolonies:citizen";
 /// The crop the farmer works (`Blocks.WHEAT`).
@@ -131,6 +318,50 @@ pub struct TownHall {
     pub name: String,
     pub owner: String,
     pub center: Pos,
+}
+
+/// The saved colony index: one row per founded colony, kept at level scope so a hall is
+/// still known while its chunk is not loaded. The block-entity attachment query is a
+/// residency view, and upstream keeps a per-world colony list that covers unloaded chunks.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ColonyIndex {
+    rows: Vec<TownHall>,
+}
+
+impl ColonyIndex {
+    /// The saved rows, in id order.
+    #[must_use]
+    pub fn rows(&self) -> &[TownHall] {
+        &self.rows
+    }
+
+    /// Record `hall`, replacing the row with its id. Answers whether anything changed, so a
+    /// counter bump does not rewrite the saved index.
+    pub fn record(&mut self, hall: TownHall) -> bool {
+        match self.rows.binary_search_by_key(&hall.id, |row| row.id) {
+            Ok(at) if self.rows[at] == hall => false,
+            Ok(at) => {
+                self.rows[at] = hall;
+                true
+            }
+            Err(at) => {
+                self.rows.insert(at, hall);
+                true
+            }
+        }
+    }
+
+    /// The saved rows with every live hall laid over its own row: a hall whose chunk loaded
+    /// is read from the world (fresh name and centre), a hall whose chunk did not stays from
+    /// the index. In id order.
+    #[must_use]
+    pub fn merged(&self, live: &[TownHall]) -> Vec<TownHall> {
+        let mut merged = self.clone();
+        for hall in live {
+            merged.record(hall.clone());
+        }
+        merged.rows
+    }
 }
 
 /// Why founding was refused. Each variant is one of the mod's own refusals.
@@ -231,6 +462,103 @@ pub fn clamp_size(chunks: i32) -> i32 {
     chunks.clamp(1, MAX_COLONY_SIZE_CHUNKS)
 }
 
+/// The claim radius (in chunks) a building claims around itself at `level`: upstream's
+/// `AbstractBuilding.getClaimRadius` is 1 at levels 1-3 and 2 at 4-5, the guard tower is 2 at
+/// level 1 and 3 above it (`BuildingGuardTower.java:52`), and the town hall reads 1 at 1, 2 at 3,
+/// 3 at 4 and 5 at 5 (`BuildingTownHall.java:182`; level 2 is the threshold between the recorded
+/// 1 and 2, read as 1).
+#[must_use]
+pub fn claim_range_at(building: &str, level: i32) -> i32 {
+    let level = level.clamp(1, MAX_BUILDING_LEVEL);
+    if building == TOWN_HALL {
+        match level {
+            1 | 2 => 1,
+            3 => 2,
+            4 => 3,
+            _ => 5,
+        }
+    } else if building == GUARD_HUT {
+        // 2 at level 1, 3 from level 2 on: levels above 3 are not recorded in the brief and keep
+        // the tower's level-2..3 read.
+        if level == 1 { 2 } else { 3 }
+    } else if level <= 3 {
+        1
+    } else {
+        2
+    }
+}
+
+/// One upgrade: the next level, never past [`MAX_BUILDING_LEVEL`].
+#[must_use]
+pub fn upgraded_level(level: i32) -> i32 {
+    (level.clamp(1, MAX_BUILDING_LEVEL) + 1).min(MAX_BUILDING_LEVEL)
+}
+
+/// The level clause `/minecolonies job info` appends to the building readout: `, level 4`, or
+/// nothing when the citizen has no job or its building is missing.
+#[must_use]
+pub fn level_suffix(level: Option<i32>) -> String {
+    match level {
+        Some(level) => format!(", level {}", level.clamp(1, MAX_BUILDING_LEVEL)),
+        None => String::new(),
+    }
+}
+
+/// The hut a player names on `/minecolonies building upgrade`: the block id, the id without its
+/// namespace, the `blockhut`-prefixed name, the job's own name or the building's label word.
+#[must_use]
+pub fn hut_for(word: &str) -> Option<&'static str> {
+    let name = word.strip_prefix("minecolonies:").unwrap_or(word);
+    let name = name.strip_prefix("blockhut").unwrap_or(name);
+    let building = match name {
+        "farmer" => FARMER_HUT,
+        "lumberjack" => LUMBERJACK_HUT,
+        "miner" | "mine" => MINER_HUT,
+        "guard" | "guardtower" => GUARD_HUT,
+        "cook" | "dininghall" => COOK_HUT,
+        "sawmill" | "carpenter" => SAWMILL_HUT,
+        "stonemason" => STONEMASON_HUT,
+        "deliveryman" | "courier" => DELIVERYMAN_HUT,
+        "warehouse" => WAREHOUSE_HUT,
+        _ => return None,
+    };
+    Some(building)
+}
+
+/// The menu a hut's block opens when a player uses it: the Warehouse's own storage window,
+/// and none for the other huts (their block is the job's token; a colony is managed from its
+/// hall, and the Warehouse is the one building a player manages directly).
+#[must_use]
+pub fn hut_menu(hut: &str) -> Option<&'static str> {
+    (hut == WAREHOUSE_HUT).then_some(WAREHOUSE_MENU_ID)
+}
+
+/// The colony size (in chunks) after a hut's claim: `ChunkDataHelper.buildingClaimInRange`
+/// claims every chunk of the hut's chunk ± `range`, skips a chunk farther than
+/// `maxColonySize` chunks from the colony centre (squared chunk distance), and the colony's
+/// square claim grows to cover the farthest claimed chunk. Clamped to the configured maximum.
+#[must_use]
+pub fn claimed_size(current: i32, center: Pos, hut: Pos, range: i32) -> i32 {
+    let centre_x = center.x.div_euclid(BLOCKS_PER_CHUNK);
+    let centre_z = center.z.div_euclid(BLOCKS_PER_CHUNK);
+    let hut_x = hut.x.div_euclid(BLOCKS_PER_CHUNK);
+    let hut_z = hut.z.div_euclid(BLOCKS_PER_CHUNK);
+    let max = MAX_COLONY_SIZE_CHUNKS;
+    let mut size = current;
+    for x in hut_x - range..=hut_x + range {
+        for z in hut_z - range..=hut_z + range {
+            let (dx, dz) = (x - centre_x, z - centre_z);
+            // `BlockPosUtil.chunkDistanceSquared` is squared Euclidean, and the skip compares it
+            // with `maxColonySize * maxColonySize`: the claim is a circle of max radius.
+            if dx * dx + dz * dz > max * max {
+                continue;
+            }
+            size = size.max(dx.abs().max(dz.abs()));
+        }
+    }
+    clamp_size(size)
+}
+
 /// The next free colony id: one past the highest.
 #[must_use]
 pub fn next_id(existing: &[TownHall]) -> u32 {
@@ -279,14 +607,23 @@ pub fn founding_refusal(
 }
 
 /// A job a citizen can hold. Slice 1 implemented the farmer; slice 2 adds the two jobs the
-/// gap list named next — a lumberjack that fells whole trees and a miner that sinks a shaft.
-/// The rest are the mod's own jobs, listed as a gap in `notes.md`.
+/// gap list named next — a lumberjack that fells whole trees and a miner that sinks a shaft;
+/// slice 8 adds the guard, the first job whose target is an entity; slice 9 the cook; slice 10
+/// the sawmill, the first of upstream's crafter family; slice 18 the builder, the first job
+/// whose work is a hut's own model. The rest are the mod's own jobs, listed as a gap in
+/// `notes.md`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Job {
     Unemployed,
     Farmer,
     Lumberjack,
     Miner,
+    Guard,
+    Cook,
+    Sawmill,
+    Stonemason,
+    Builder,
+    Deliveryman,
 }
 
 impl Job {
@@ -298,6 +635,12 @@ impl Job {
             Self::Farmer => "farmer",
             Self::Lumberjack => "lumberjack",
             Self::Miner => "miner",
+            Self::Guard => "guard",
+            Self::Cook => "cook",
+            Self::Sawmill => "sawmill",
+            Self::Stonemason => "stonemason",
+            Self::Builder => "builder",
+            Self::Deliveryman => "deliveryman",
         }
     }
 
@@ -309,6 +652,12 @@ impl Job {
             "farmer" => Some(Self::Farmer),
             "lumberjack" => Some(Self::Lumberjack),
             "miner" => Some(Self::Miner),
+            "guard" => Some(Self::Guard),
+            "cook" => Some(Self::Cook),
+            "sawmill" => Some(Self::Sawmill),
+            "stonemason" => Some(Self::Stonemason),
+            "builder" => Some(Self::Builder),
+            "deliveryman" => Some(Self::Deliveryman),
             _ => None,
         }
     }
@@ -322,30 +671,48 @@ impl Job {
             Self::Farmer => "Farmer",
             Self::Lumberjack => "Lumberjack",
             Self::Miner => "Miner",
+            Self::Guard => "Guard",
+            Self::Cook => "Cook",
+            Self::Sawmill => "Carpenter",
+            Self::Stonemason => "Stonemason",
+            Self::Builder => "Builder",
+            Self::Deliveryman => "Courier",
         }
     }
 
-    /// The building the job needs, or `None` for a job this slice gives none. Upstream gives
-    /// every job a building (`JobLumberjack`/`BuildingLumberjack`, `JobMiner`/`BuildingMiner`,
-    /// `JobFarmer`/`BuildingFarmer`); this port carries all three hut blocks, so every working
-    /// job answers one here and the rule is the same for each.
+    /// The building the job needs, or `None` for the unemployed. Upstream gives every job a
+    /// building (`JobLumberjack`/`BuildingLumberjack`, `JobMiner`/`BuildingMiner`,
+    /// `JobFarmer`/`BuildingFarmer`, `JobBuilder`/`BuildingBuilder`); this port carries every
+    /// working job's hut block, so the building rule is the same for each.
     #[must_use]
     pub const fn building(self) -> Option<&'static str> {
         match self {
             Self::Farmer => Some(FARMER_HUT),
             Self::Lumberjack => Some(LUMBERJACK_HUT),
             Self::Miner => Some(MINER_HUT),
+            Self::Guard => Some(GUARD_HUT),
+            Self::Cook => Some(COOK_HUT),
+            Self::Sawmill => Some(SAWMILL_HUT),
+            Self::Stonemason => Some(STONEMASON_HUT),
+            Self::Builder => Some(BUILDER_HUT),
+            Self::Deliveryman => Some(DELIVERYMAN_HUT),
             Self::Unemployed => None,
         }
     }
 
-    /// The job's building as the feedback names it: "farmer's hut", "lumberjack's hut", "mine".
+    /// The job's building as the feedback names it: "farmer's hut", "builder's hut", "mine".
     #[must_use]
     pub const fn building_label(self) -> Option<&'static str> {
         match self {
             Self::Farmer => Some("farmer's hut"),
             Self::Lumberjack => Some("lumberjack's hut"),
             Self::Miner => Some("mine"),
+            Self::Guard => Some("guard tower"),
+            Self::Cook => Some("dining hall"),
+            Self::Sawmill => Some("sawmill"),
+            Self::Stonemason => Some("stonemason's hut"),
+            Self::Builder => Some("builder's hut"),
+            Self::Deliveryman => Some("courier's hut"),
             Self::Unemployed => None,
         }
     }
@@ -358,6 +725,12 @@ impl Job {
             Self::Farmer => Some(FARMER_DELAY_TICKS),
             Self::Lumberjack => Some(LUMBERJACK_DELAY_TICKS),
             Self::Miner => Some(MINER_DELAY_TICKS),
+            Self::Guard => Some(GUARD_DELAY_TICKS),
+            Self::Cook => Some(COOK_DELAY_TICKS),
+            Self::Sawmill => Some(SAWMILL_DELAY_TICKS),
+            Self::Stonemason => Some(STONEMASON_DELAY_TICKS),
+            Self::Builder => Some(BUILDER_DELAY_TICKS),
+            Self::Deliveryman => Some(DELIVERYMAN_DELAY_TICKS),
         }
     }
 
@@ -383,6 +756,13 @@ impl Job {
                 job: Self::Miner,
                 item: MINER_TOOL,
             }),
+            Self::Guard => Some(Tool {
+                job: Self::Guard,
+                item: GUARD_TOOL,
+            }),
+            Self::Cook | Self::Sawmill | Self::Stonemason | Self::Builder | Self::Deliveryman => {
+                None
+            }
         }
     }
 
@@ -395,6 +775,12 @@ impl Job {
         match self {
             Self::Unemployed => None,
             Self::Farmer | Self::Lumberjack | Self::Miner => Some(Food { item: FOOD }),
+            Self::Guard => Some(Food { item: FOOD }),
+            Self::Cook => Some(Food { item: FOOD }),
+            Self::Sawmill => Some(Food { item: FOOD }),
+            Self::Stonemason => Some(Food { item: FOOD }),
+            Self::Builder => Some(Food { item: FOOD }),
+            Self::Deliveryman => Some(Food { item: FOOD }),
         }
     }
 }
@@ -422,6 +808,81 @@ pub fn is_hut(id: &str) -> bool {
     HUTS.contains(&id)
 }
 
+/// The job whose building is `building`, if this port carries it.
+#[must_use]
+pub fn job_of_building(building: &str) -> Option<Job> {
+    [
+        Job::Farmer,
+        Job::Lumberjack,
+        Job::Miner,
+        Job::Guard,
+        Job::Cook,
+        Job::Sawmill,
+        Job::Stonemason,
+        Job::Deliveryman,
+    ]
+    .into_iter()
+    .find(|job| job.building() == Some(building))
+}
+
+/// The size-change line upstream sends its colony's managers when a hut claims land: its own
+/// translation (`com.minecolonies.coremod.colonysizechange`,
+/// "All land within %d chunks of %s has been claimed.") with the claim's range and the
+/// building's name.
+#[must_use]
+pub fn size_change_line(range: i32, building: &str) -> String {
+    format!("All land within {range} chunks of {building} has been claimed.")
+}
+
+/// The position of the next wall block: the ring's slot for `progress`, or None when the ring
+/// is complete.
+#[must_use]
+pub fn ring_pos(hut: Pos, progress: u32) -> Option<Pos> {
+    BUILD_RING
+        .get(progress as usize)
+        .map(|(dx, dz)| Pos::new(hut.x + dx, hut.y, hut.z + dz))
+}
+
+/// One build step: the progress after placing one wall block, and the level the completed ring
+/// raises. The eighth block finishes the ring and raises the level; a finished ring stays at
+/// [`BUILD_STEPS`] until `/minecolonies building upgrade` clears it for the next one.
+#[must_use]
+pub fn build_step(progress: u32, level: i32) -> (u32, i32) {
+    if progress >= BUILD_STEPS {
+        return (BUILD_STEPS, level);
+    }
+    let progress = progress + 1;
+    if progress == BUILD_STEPS {
+        (progress, upgraded_level(level))
+    } else {
+        (progress, level)
+    }
+}
+
+/// How `/minecolonies job info` reports the builder's ring: "0/8 built, level 1",
+/// "4/8 built, level 1", "8/8 built, level 2".
+#[must_use]
+pub fn builder_status(progress: u32, level: i32) -> String {
+    format!(
+        "{}/{BUILD_STEPS} built, level {}",
+        progress.min(BUILD_STEPS),
+        level.clamp(1, MAX_BUILDING_LEVEL)
+    )
+}
+
+/// The builder's step: walk toward the hut while it is farther than `reach`, build it
+/// otherwise. None when there is no hut.
+#[must_use]
+pub fn builder_step(citizen: [f64; 3], hut: Option<Pos>, reach: f64) -> Option<Step> {
+    let hut = hut?;
+    let dx = f64::from(hut.x) + 0.5 - citizen[0];
+    let dz = f64::from(hut.z) + 0.5 - citizen[2];
+    if dx.hypot(dz) <= reach {
+        return Some(Step::Build(hut));
+    }
+    Some(Step::Walk(step_toward(citizen, hut, BUILDER_STRIDE)))
+}
+
 /// A job's tool: the item a worker must hold before the job's rule runs, and the job that asks
 /// for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -440,13 +901,22 @@ pub struct Food {
     pub item: &'static str,
 }
 
-/// What a citizen asked its colony for: the two request families this port carries.
+/// What a citizen asked its colony for: the request families this port carries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Need {
     /// The job's trade tool ([`Tool`]).
     Tool,
     /// Food, when the citizen's saturation reaches zero ([`Food`]).
     Food,
+    /// A dropped item inside the colony, collected into its chest ([`Dropped`]).
+    Pickup,
+    /// A tool the colony has no copy of but can make from what its store holds
+    /// (`StandardRequests$AbstractCraftingRequest`): a crafter resolves it.
+    Crafting,
+    /// A need the worker's own store search cannot serve: the colony's courier carries
+    /// the item from its store to the citizen (`StandardRequests$DeliveryRequest`,
+    /// resolved by the deliveryman).
+    Delivery,
 }
 
 impl Need {
@@ -456,6 +926,9 @@ impl Need {
         match self {
             Self::Tool => "tool",
             Self::Food => "food",
+            Self::Pickup => "pickup",
+            Self::Crafting => "crafting",
+            Self::Delivery => "delivery",
         }
     }
 
@@ -465,13 +938,117 @@ impl Need {
         match id {
             "tool" => Some(Self::Tool),
             "food" => Some(Self::Food),
+            "pickup" => Some(Self::Pickup),
+            "crafting" => Some(Self::Crafting),
+            "delivery" => Some(Self::Delivery),
             _ => None,
         }
     }
 }
 
-/// An open request: a citizen whose job needs a tool the colony has not given it, or whose
-/// saturation has run out and needs food.
+/// One recipe a colony crafter can run for a citizen's crafting request: the item it makes, how
+/// many, and the ingredients it takes from the colony's store.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CraftRecipe {
+    /// The item the recipe makes.
+    pub output: &'static str,
+    /// How many of it one craft gives.
+    pub count: u32,
+    /// The ingredients, one entry per item with how many one craft takes.
+    pub inputs: &'static [(&'static str, u32)],
+}
+
+/// The recipes the colony's crafters know for requested items: the port carries the scythe's
+/// own recipe (`data/minecolonies/recipe/scythe.json`: two iron ingots and two sticks in the
+/// blade-split shape). Upstream's crafters learn their recipes from their buildings; this port
+/// carries the one recipe that makes a requested trade tool.
+pub const CRAFTING_RECIPES: &[CraftRecipe] = &[CraftRecipe {
+    output: FARMER_TOOL,
+    count: 1,
+    inputs: &[(IRON_INGOT, 2), (STICK, 2)],
+}];
+
+/// Every item the crafting recipes read from the colony's store: their ingredients and their
+/// products (a product already in the store is delivered, not remade). The glue reads exactly
+/// this list, so a recipe's ingredient it does not name is one the resolver can never see.
+pub const CRAFTING_STORE_ITEMS: &[&str] = &[IRON_INGOT, STICK, FARMER_TOOL];
+
+/// The recipe a request for `item` can be crafted from, if the colony knows one.
+#[must_use]
+pub fn crafting_recipe(item: &str) -> Option<&'static CraftRecipe> {
+    CRAFTING_RECIPES.iter().find(|recipe| recipe.output == item)
+}
+
+/// How many of `item` the store (item id and count pairs) holds, `0` when it names none.
+#[must_use]
+pub fn store_amount(store: &[(&str, u32)], item: &str) -> u32 {
+    let mut amount = 0u32;
+    for (id, count) in store {
+        if *id == item {
+            amount = amount.saturating_add(*count);
+        }
+    }
+    amount
+}
+
+/// Whether `store` holds every ingredient `recipe` takes.
+#[must_use]
+pub fn store_covers(recipe: &CraftRecipe, store: &[(&str, u32)]) -> bool {
+    recipe.inputs.iter().all(|(id, count)| {
+        let held = store_amount(store, id);
+        held >= *count
+    })
+}
+
+/// The crafting request a crafter resolves next: the first open crafting request whose item has
+/// a recipe the store covers and whose product the store does not already hold. A delivery of a
+/// craftable item counts too: the courier can only carry what exists, so the crafter makes it
+/// first.
+#[must_use]
+pub fn crafting_plan(requests: &[Request], store: &[(&str, u32)]) -> Option<&'static CraftRecipe> {
+    for request in requests {
+        if !matches!(request.need, Need::Crafting | Need::Delivery) {
+            continue;
+        }
+        let Some(recipe) = crafting_recipe(&request.item) else {
+            continue;
+        };
+        if store_amount(store, recipe.output) == 0 && store_covers(recipe, store) {
+            return Some(recipe);
+        }
+    }
+    None
+}
+
+/// The kind a missing trade tool's request takes: a **crafting** request when the port carries
+/// a recipe for the tool (the colony can make it), a **tool** request otherwise (it can only
+/// come from outside).
+#[must_use]
+pub fn tool_request_kind(item: &str) -> Need {
+    if crafting_recipe(item).is_some() {
+        Need::Crafting
+    } else {
+        Need::Tool
+    }
+}
+
+/// The kind a worker's request takes given whether its own store search found a chest: with
+/// one in reach the request is the need itself (a tool, its crafting, or a meal); without one
+/// nothing the worker can do will fetch it, so it is a **delivery** the colony's courier
+/// resolves (`StandardRequests$DeliveryRequest`). A courier is the one worker that can never
+/// serve itself - [`Colony::delivery_request`] skips its own row - so a courier's own need is
+/// a delivery another courier carries.
+#[must_use]
+pub fn worker_request_kind(job: Job, need: Need, store_in_reach: bool) -> Need {
+    if store_in_reach && job != Job::Deliveryman {
+        need
+    } else {
+        Need::Delivery
+    }
+}
+
+/// An open request: a citizen whose job needs a tool the colony has not given it (or can make
+/// it), or whose saturation has run out and needs food.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Request {
     /// The citizen's roster id (its entity uuid's text form).
@@ -480,10 +1057,74 @@ pub struct Request {
     pub name: String,
     /// The job that asked, so the saved record says who and why.
     pub job: Job,
-    /// Which family asked: a trade tool or food.
+    /// Which family asked: a trade tool, food, a dropped item or a craftable tool.
     pub need: Need,
     /// The item the job or the hunger needs.
     pub item: String,
+}
+
+impl Request {
+    /// The colony's pickup of one dropped item: asked by the courier (the town hall), not by a
+    /// citizen, so its key is the item entity's id and its job is the one that asks for
+    /// nothing. The readout prints it as `pickup <item>`.
+    #[must_use]
+    pub fn pickup(id: String, item: String) -> Self {
+        Self {
+            citizen: id,
+            name: COURIER.to_owned(),
+            job: Job::Unemployed,
+            need: Need::Pickup,
+            item,
+        }
+    }
+}
+
+/// A request its manager cancelled from the request GUI: the colony does not open it again
+/// until the citizen's need changes (another kind or item) or it gets what it asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dismissed {
+    /// The citizen whose request was cancelled.
+    pub citizen: String,
+    /// Which family it had asked for.
+    pub need: Need,
+    /// The item it had asked for.
+    pub item: String,
+}
+
+/// One dropped item the colony's courier sees: the item entity's saved id text, the item it
+/// holds and its pickup delay. Vanilla refuses a pickup while the delay is positive
+/// (`ItemEntity.pickupDelay`), so the courier waits it out too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dropped {
+    /// The item entity's id, as text: the pickup request's key.
+    pub id: String,
+    /// The item the dropped stack holds.
+    pub item: String,
+    /// The item's pickup delay in ticks.
+    pub delay: i32,
+}
+
+/// What one courier round decided over the colony's pickups.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CourierRound {
+    /// Item entities to take into the colony's chest now: their request has waited out its
+    /// pickup delay.
+    pub take: Vec<String>,
+    /// Requests whose item entity is gone, settled this round.
+    pub gone: Vec<String>,
+    /// New pickup requests this round opened.
+    pub opened: Vec<String>,
+    /// Cancelled requests forgotten because their item entity is gone.
+    pub pruned: usize,
+}
+
+impl CourierRound {
+    /// Whether the round changed the saved record (a pickup taken does not: it is settled only
+    /// once the item is in the chest).
+    #[must_use]
+    pub fn record_changed(&self) -> bool {
+        !self.opened.is_empty() || !self.gone.is_empty() || self.pruned > 0
+    }
 }
 
 /// Whether `job`'s rule cannot run with `held` in the citizen's hand (`None` for an empty hand).
@@ -511,6 +1152,140 @@ pub fn saturation_status(saturation: u8) -> String {
     }
 }
 
+/// How `/minecolonies colony info` reports the colony's happiness: "happiness 10/10",
+/// "happiness 9/10". Upstream's town hall window prints "Overall Happiness: %d"
+/// (`com.minecolonies.coremod.gui.townhall.currenthappiness`).
+#[must_use]
+pub fn happiness_status(happiness: u8) -> String {
+    format!("happiness {happiness}/{MAX_HAPPINESS}")
+}
+
+/// A raid on the colony: the wave now out and the raiders it spawned (their entity ids).
+///
+/// Upstream's raid is a series of waves of raiders that attack a colony and are fought by its
+/// guards (`RaidManager`, the raid events under `core/colony/events/raid/`); this slice
+/// narrows it to three waves of three and saves it on the colony record, so a raid survives a
+/// relaunch as the roster does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Raid {
+    /// The wave now out, 1 to [`RAID_WAVES`].
+    pub wave: u32,
+    /// The raiders of that wave, as entity UUID text: the ids whose fall clears the wave.
+    pub raiders: Vec<String>,
+}
+
+impl Raid {
+    /// The readout: "raid 1/3".
+    #[must_use]
+    pub fn status(&self) -> String {
+        raid_status(self.wave)
+    }
+}
+
+/// How a raid reads: "raid 1/3", clamped to the waves it has.
+#[must_use]
+pub fn raid_status(wave: u32) -> String {
+    format!("raid {}/{}", wave.clamp(1, RAID_WAVES), RAID_WAVES)
+}
+
+/// The bake the store's wheat allows: three wheat make one bread, one bake per work tick.
+/// Answers the bread one bake gives back, or None when the store has too little wheat.
+#[must_use]
+pub fn cook_bake(wheat: u32) -> Option<u32> {
+    (wheat >= COOK_WHEAT).then_some(1)
+}
+
+/// How `/minecolonies job info` reports the colony's meals: "0 meals baked", "1 meals baked".
+#[must_use]
+pub fn meals_status(meals: u64) -> String {
+    format!("{meals} meals baked")
+}
+
+/// The hungry citizen a cook serves next: the first open meal request, in record order, whose
+/// citizen is still hungry on the roster. A cook hands out food (upstream's Waiter "serves food
+/// to hungry citizens"), so a stale meal row of a citizen that was already fed is skipped: the
+/// reconcile settles it, it is not eaten twice. A meal out of the citizen's own store reach is a
+/// delivery request, and it is still a meal.
+#[must_use]
+pub fn hungry_request<'a>(requests: &'a [Request], citizens: &[Citizen]) -> Option<&'a Request> {
+    requests.iter().find(|request| {
+        request.item == FOOD
+            && matches!(request.need, Need::Food | Need::Delivery)
+            && citizens
+                .iter()
+                .any(|citizen| citizen.id == request.citizen && is_hungry(citizen.saturation))
+    })
+}
+
+/// The planks the store's log allows: one log makes four planks, one craft per work tick.
+/// Answers the planks one craft gives back, or None when the store has no log.
+#[must_use]
+pub fn sawmill_craft(logs: u32) -> Option<u32> {
+    (logs >= SAWMILL_LOGS).then_some(SAWMILL_PLANKS)
+}
+
+/// How `/minecolonies job info` reports the colony's crafted items: "0 items crafted",
+/// "1 items crafted".
+#[must_use]
+pub fn crafted_status(crafted: u64) -> String {
+    format!("{crafted} items crafted")
+}
+
+/// One stonemason recipe: what one craft takes from the store and what it gives back, both as an
+/// id and a count.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StoneRecipe {
+    /// The items one craft takes, and how many of each.
+    pub inputs: &'static [(&'static str, u32)],
+    /// The item one craft gives, and how many.
+    pub output: (&'static str, u32),
+}
+
+/// The stonemason's recipes, in the order one work tick tries them: the jar's end_stone recipe
+/// (eight sandstone and one ender pearl become eight end stone) first, then the sandstone pair
+/// (one cobblestone and one sand become one sandstone), then the jar's remaining one-count
+/// recipes: prismarine (one cobblestone and one prismarine shard), prismarine bricks (one stone
+/// bricks and one shard) and red sandstone (one cobblestone and one red sand). Upstream walks the
+/// recipes the player taught the building; this port carries a fixed table, so its order is the
+/// port's rule and an earlier recipe wins when two could run.
+pub const STONEMASON_RECIPES: &[StoneRecipe] = &[
+    StoneRecipe {
+        inputs: &[(SANDSTONE, 8), (ENDER_PEARL, 1)],
+        output: (END_STONE, 8),
+    },
+    StoneRecipe {
+        inputs: &[
+            (COBBLESTONE, STONEMASON_COBBLESTONE),
+            (SAND, STONEMASON_SAND),
+        ],
+        output: (SANDSTONE, STONEMASON_SANDSTONE),
+    },
+    StoneRecipe {
+        inputs: &[(COBBLESTONE, 1), (PRISMARINE_SHARD, 1)],
+        output: (PRISMARINE, 1),
+    },
+    StoneRecipe {
+        inputs: &[(STONE_BRICKS, 1), (PRISMARINE_SHARD, 1)],
+        output: (PRISMARINE_BRICKS, 1),
+    },
+    StoneRecipe {
+        inputs: &[(COBBLESTONE, 1), (RED_SAND, 1)],
+        output: (RED_SANDSTONE, 1),
+    },
+];
+
+/// The stonemason's next recipe from what the store holds (`held`: an id and how many of it):
+/// the first recipe every input of which the store holds enough of. None when no recipe can run.
+#[must_use]
+pub fn stonemason_recipe(held: &[(&str, u32)]) -> Option<&'static StoneRecipe> {
+    STONEMASON_RECIPES.iter().find(|recipe| {
+        recipe.inputs.iter().all(|(id, count)| {
+            held.iter()
+                .any(|(held_id, held_count)| held_id == id && held_count >= count)
+        })
+    })
+}
+
 /// How `/minecolonies job info` reports the citizen's hand: "holding minecraft:iron_axe",
 /// "holding nothing", or the honest "holding X, not Y" for something that is not the job's tool.
 /// An unemployed citizen has no trade tool to read.
@@ -526,6 +1301,51 @@ pub fn hand_status(job: Job, held: Option<&str>) -> String {
     }
 }
 
+/// What a courier does with the item it carried to a citizen: a tool is put in its hand, a
+/// meal is eaten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryAction {
+    /// Put the item in the citizen's main hand.
+    Hand,
+    /// The citizen eats it (its job's food).
+    Eat,
+}
+
+/// What delivering `item` to a citizen of `job` does: the job's own meal is eaten, everything
+/// else is handed over (a citizen with no job has no food rule, so it is handed the item).
+#[must_use]
+pub fn delivery_action(job: Job, item: &str) -> DeliveryAction {
+    match job.food() {
+        Some(food) if food.item == item => DeliveryAction::Eat,
+        _ => DeliveryAction::Hand,
+    }
+}
+
+/// A colony store a courier can take a delivery from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Store {
+    /// The colony's chest: every worker's own store, and the courier's first source.
+    Chest,
+    /// The Warehouse (`blockhutwarehouse`), where the colony's excess supplies are kept.
+    Warehouse,
+}
+
+/// The stores a courier tries for one delivery, in order: the colony's chest when one stands,
+/// then the Warehouse when one does. Upstream's Warehouse is where couriers "gather needed
+/// items" (`com.minecolonies.coremod.info.deliveryman.0`) and holds the colony's excess
+/// supplies (`com.minecolonies.coremod.info.warehouse.0`), while the chest is the store every
+/// other worker already uses, so it is asked first. An empty answer means the courier has
+/// nowhere to look.
+#[must_use]
+pub fn delivery_stores(chest: bool, warehouse: bool) -> &'static [Store] {
+    match (chest, warehouse) {
+        (true, true) => &[Store::Chest, Store::Warehouse],
+        (true, false) => &[Store::Chest],
+        (false, true) => &[Store::Warehouse],
+        (false, false) => &[],
+    }
+}
+
 /// The colony's open tool requests, as `/minecolonies requests` prints them: "requests: none",
 /// "1 request: Bo needs minecraft:iron_axe", or "2 requests: …; …".
 #[must_use]
@@ -535,7 +1355,13 @@ pub fn requests_line(requests: &[Request]) -> String {
     }
     let rows = requests
         .iter()
-        .map(|request| format!("{} needs {}", request.name, request.item))
+        .map(|request| match request.need {
+            Need::Pickup => format!("pickup {}", request.item),
+            Need::Tool | Need::Food | Need::Crafting => {
+                format!("{} needs {}", request.name, request.item)
+            }
+            Need::Delivery => format!("{} needs {}", request.name, request.item),
+        })
         .collect::<Vec<_>>()
         .join("; ");
     if requests.len() == 1 {
@@ -554,6 +1380,35 @@ pub fn requests_status(open: usize) -> String {
     } else {
         format!("{open} requests open")
     }
+}
+
+/// The request shown in the request GUI's slot `slot`: the colony's requests in record order,
+/// one row each, capped at the menu's size.
+#[must_use]
+pub fn request_at_slot(requests: &[Request], slot: usize) -> Option<&Request> {
+    if slot >= REQUEST_MENU_SLOTS {
+        return None;
+    }
+    requests.get(slot)
+}
+
+/// The item each slot of the request GUI shows: the request's item, or none for an empty row.
+#[must_use]
+pub fn request_menu_items(requests: &[Request]) -> Vec<Option<&str>> {
+    (0..REQUEST_MENU_SLOTS)
+        .map(|slot| request_at_slot(requests, slot).map(|request| request.item.as_str()))
+        .collect()
+}
+
+/// The requests a citizen's own window lists: that citizen's open requests, in record order.
+/// The colony's window lists them all; this one is keyed by the citizen's roster id.
+#[must_use]
+pub fn citizen_requests(requests: &[Request], citizen: &str) -> Vec<Request> {
+    requests
+        .iter()
+        .filter(|request| request.citizen == citizen)
+        .cloned()
+        .collect()
 }
 
 /// One citizen of the roster.
@@ -584,8 +1439,24 @@ pub struct Colony {
     pub felled: u64,
     /// Blocks the colony's miners have dug.
     pub dug: u64,
+    /// Hostile mobs the colony's guards have killed.
+    pub killed: u64,
+    /// Meals the colony's cooks have baked.
+    pub meals: u64,
+    /// Items the colony's crafters have made.
+    pub crafted: u64,
+    /// The colony's happiness, 0 to [`MAX_HAPPINESS`]. A record saved before this field existed
+    /// reads full (its optional `Happiness`).
+    pub happiness: u8,
+    /// The raid now on the colony, if any. A record saved before raids existed reads none (its
+    /// optional `RaidWave`/`RaidRaiders`).
+    pub raid: Option<Raid>,
     /// The citizens' open tool requests: a job whose tool the colony has not given it yet.
     pub requests: Vec<Request>,
+    /// The requests a manager cancelled from the request GUI, with the need each was
+    /// cancelled for: a matching need is not opened again. A record saved before the GUI
+    /// existed reads none (its optional `Dismissed`).
+    pub dismissed: Vec<Dismissed>,
     pub citizens: Vec<Citizen>,
 }
 
@@ -604,7 +1475,13 @@ impl Colony {
             harvested: 0,
             felled: 0,
             dug: 0,
+            killed: 0,
+            meals: 0,
+            crafted: 0,
+            happiness: MAX_HAPPINESS,
+            raid: None,
             requests: Vec::new(),
+            dismissed: Vec::new(),
             citizens: Vec::new(),
         }
     }
@@ -661,11 +1538,31 @@ impl Colony {
         self.dug += count;
     }
 
+    /// Adds `count` mobs to the colony's guard total.
+    pub fn count_killed(&mut self, count: u64) {
+        self.killed += count;
+    }
+
+    /// Adds `count` meals to the colony's cook total.
+    pub fn count_meals(&mut self, count: u64) {
+        self.meals += count;
+    }
+
+    /// Adds `count` items to the colony's crafter total.
+    pub fn count_crafted(&mut self, count: u64) {
+        self.crafted += count;
+    }
+
     /// Records the citizen's open tool request, or refreshes it in place. Answers whether the
     /// record changed, so a caller that ticks every 40 ticks does not rewrite an unchanged
-    /// record.
+    /// record. A request the manager cancelled for the same need is not reopened; a different
+    /// need supersedes the cancellation.
     pub fn request(&mut self, request: Request) -> bool {
-        match self
+        if self.is_dismissed(&request.citizen, request.need, &request.item) {
+            return false;
+        }
+        let cleared = self.clear_dismissed(&request.citizen);
+        let changed = match self
             .requests
             .iter_mut()
             .find(|open| open.citizen == request.citizen)
@@ -679,21 +1576,106 @@ impl Colony {
                 self.requests.push(request);
                 true
             }
-        }
+        };
+        changed || cleared
     }
 
     /// Drops citizen `citizen`'s request: its tool arrived, or it stopped needing one. Answers
-    /// whether a request was removed.
+    /// whether a request was removed. A cancellation for it is forgotten too: the cause is gone.
     pub fn settle(&mut self, citizen: &str) -> bool {
         let before = self.requests.len();
         self.requests.retain(|open| open.citizen != citizen);
-        self.requests.len() != before
+        let cleared = self.clear_dismissed(citizen);
+        self.requests.len() != before || cleared
     }
 
     /// The citizen's open request, if the colony has one for it.
     #[must_use]
     pub fn open_request(&self, citizen: &str) -> Option<&Request> {
         self.requests.iter().find(|open| open.citizen == citizen)
+    }
+
+    /// The next delivery the colony's courier carries: the first open delivery request that
+    /// is not the courier's own (`skip` is the courier's roster id), in record order.
+    #[must_use]
+    pub fn delivery_request(&self, skip: &str) -> Option<&Request> {
+        self.requests
+            .iter()
+            .find(|open| open.need == Need::Delivery && open.citizen != skip)
+    }
+
+    /// Cancels citizen `citizen`'s open request from the request GUI and remembers it, so the
+    /// next reconcile does not open it again. Answers whether a request was cancelled.
+    pub fn dismiss(&mut self, citizen: &str) -> bool {
+        let Some(request) = self.open_request(citizen).cloned() else {
+            return false;
+        };
+        self.requests.retain(|open| open.citizen != citizen);
+        self.dismissed.retain(|row| row.citizen != citizen);
+        self.dismissed.push(Dismissed {
+            citizen: citizen.to_owned(),
+            need: request.need,
+            item: request.item,
+        });
+        true
+    }
+
+    /// Whether citizen `citizen`'s request for `item` (`need`) was cancelled and is not
+    /// reopened.
+    #[must_use]
+    pub fn is_dismissed(&self, citizen: &str, need: Need, item: &str) -> bool {
+        self.dismissed.iter().any(|cancelled| {
+            cancelled.citizen == citizen && cancelled.need == need && cancelled.item == item
+        })
+    }
+
+    /// Forgets every cancellation of citizen `citizen`'s requests: its need changed, or it got
+    /// what it asked for. Answers whether the record changed.
+    pub fn clear_dismissed(&mut self, citizen: &str) -> bool {
+        let before = self.dismissed.len();
+        self.dismissed.retain(|row| row.citizen != citizen);
+        self.dismissed.len() != before
+    }
+
+    /// One courier round over the dropped items the hall sees: a dropped item becomes a
+    /// **pickup request** the first round it is seen, a request is **taken** on a later round
+    /// once its pickup delay has run out, and one whose item is gone is settled. Answers what
+    /// the round decided; the caller takes the items.
+    pub fn courier_round(&mut self, seen: &[Dropped]) -> CourierRound {
+        let mut round = CourierRound::default();
+        // What the open pickup requests decide: one whose item is still on the ground and can
+        // be picked up now is taken; one whose item is gone is settled.
+        for request in &self.requests {
+            if request.need != Need::Pickup {
+                continue;
+            }
+            match seen.iter().find(|dropped| dropped.id == request.citizen) {
+                Some(dropped) if dropped.delay <= 0 => round.take.push(dropped.id.clone()),
+                Some(_) => {}
+                None => round.gone.push(request.citizen.clone()),
+            }
+        }
+        for id in &round.gone {
+            self.settle(id);
+        }
+        // A dropped item no request names is a new pickup, unless the manager cancelled it.
+        for dropped in seen {
+            if self.requests.iter().any(|open| open.citizen == dropped.id) {
+                continue;
+            }
+            if self.is_dismissed(&dropped.id, Need::Pickup, &dropped.item) {
+                continue;
+            }
+            self.requests
+                .push(Request::pickup(dropped.id.clone(), dropped.item.clone()));
+            round.opened.push(dropped.id.clone());
+        }
+        // A cancellation whose item is gone is forgotten too (the cause is gone).
+        let before = self.dismissed.len();
+        self.dismissed
+            .retain(|row| row.need != Need::Pickup || seen.iter().any(|d| d.id == row.citizen));
+        round.pruned = before - self.dismissed.len();
+        round
     }
 
     /// One work tick of citizen `id`: spends [`SATURATION_STEP`] of its saturation. Answers the
@@ -704,16 +1686,111 @@ impl Colony {
         Some(citizen.saturation)
     }
 
-    /// A meal: the citizen is full again. Answers whether the record changed (an already-full
+    /// The happiness one work tick leaves: a citizen whose last saturation point goes costs the
+    /// colony one point (its hunger complaint), and a fed citizen's work gives one back (up to
+    /// [`MAX_HAPPINESS`]). Answers the citizen's saturation after the step, or `None` when the
+    /// roster has no such citizen.
+    ///
+    /// Upstream keeps one happiness handler per citizen with a modifier per complaint
+    /// (`CitizenHappinessHandler`); this slice keeps the one colony value those modifiers move,
+    /// so a starving spell costs one point once, not one per tick.
+    pub fn work_tick(&mut self, id: &str) -> Option<u8> {
+        let before = self.citizen(id)?.saturation;
+        let after = self.spend_saturation(id)?;
+        if after > 0 {
+            self.happiness = self.happiness.saturating_add(1).min(MAX_HAPPINESS);
+        } else if before > 0 {
+            self.happiness = self.happiness.saturating_sub(1);
+        }
+        Some(after)
+    }
+
+    /// A meal: the citizen is full again, and the colony's mood recovers one point (a fed
+    /// citizen has no hunger complaint). Answers whether the record changed (an already-full
     /// citizen, or an absent one, changes nothing).
     pub fn feed(&mut self, id: &str) -> bool {
         match self.citizens.iter_mut().find(|citizen| citizen.id == id) {
             Some(citizen) if citizen.saturation < MAX_SATURATION => {
                 citizen.saturation = MAX_SATURATION;
+                self.happiness = self.happiness.saturating_add(1).min(MAX_HAPPINESS);
                 true
             }
             _ => false,
         }
+    }
+
+    /// The courier's meal at the citizen: a hungry citizen eats it (its saturation is
+    /// restored) and either way the citizen's request is settled. Answers whether the record
+    /// changed; an absent citizen changes nothing and the meal stays in the store.
+    pub fn deliver_meal(&mut self, id: &str) -> bool {
+        let Some(saturation) = self.citizen(id).map(|citizen| citizen.saturation) else {
+            return false;
+        };
+        let fed = if is_hungry(saturation) {
+            self.feed(id)
+        } else {
+            false
+        };
+        let settled = self.settle(id);
+        fed || settled
+    }
+
+    /// The raid now on the colony, if any.
+    #[must_use]
+    pub fn raid(&self) -> Option<&Raid> {
+        self.raid.as_ref()
+    }
+
+    /// The raid readout: "raid 1/3" or "no raid".
+    #[must_use]
+    pub fn raid_line(&self) -> String {
+        self.raid
+            .as_ref()
+            .map_or_else(|| NO_RAID.to_owned(), Raid::status)
+    }
+
+    /// Whether the raid's wave is the last one: the next fall ends the raid.
+    #[must_use]
+    pub fn raid_on_last_wave(&self) -> bool {
+        self.raid
+            .as_ref()
+            .is_some_and(|raid| raid.wave >= RAID_WAVES)
+    }
+
+    /// Starts a raid on its first wave with that wave's raiders. False when one already runs:
+    /// a colony has one raid at a time, as upstream's raid manager runs one event per colony.
+    pub fn start_raid(&mut self, raiders: Vec<String>) -> bool {
+        if self.raid.is_some() {
+            return false;
+        }
+        self.raid = Some(Raid { wave: 1, raiders });
+        true
+    }
+
+    /// Moves the raid to `wave` with its raiders. False when no raid runs.
+    pub fn set_raid_wave(&mut self, wave: u32, raiders: Vec<String>) -> bool {
+        let Some(raid) = self.raid.as_mut() else {
+            return false;
+        };
+        raid.wave = wave.clamp(1, RAID_WAVES);
+        raid.raiders = raiders;
+        true
+    }
+
+    /// Ends the raid: its last raider fell. The colony's happiness drops one point, the morale
+    /// a raid costs it. True when a raid ended.
+    pub fn finish_raid(&mut self) -> bool {
+        if self.raid.take().is_none() {
+            return false;
+        }
+        self.happiness = self.happiness.saturating_sub(1);
+        true
+    }
+
+    /// Abandons the raid: its raiders could not appear, so no wave was fought and no
+    /// happiness is lost. True when a raid was abandoned.
+    pub fn abandon_raid(&mut self) -> bool {
+        self.raid.take().is_some()
     }
 }
 
@@ -788,12 +1865,20 @@ pub fn should_work(game_time: i64, entity: u32, delay: u64) -> bool {
 /// What the farmer does on one work tick.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Step {
-    /// Walk toward the crop (the farmer), the log (the lumberjack).
+    /// Walk toward the crop (the farmer), the log (the lumberjack), the mob (the guard).
     Walk([f64; 3]),
     /// Harvest the crop at the position.
     Harvest(Pos),
     /// Break the log at the position: the lumberjack's action.
     Fell(Pos),
+    /// Strike the mob at the position: the guard's action.
+    Attack(Pos),
+    /// Place the next wall block of the hut's ring at the position: the builder's action.
+    Build(Pos),
+    /// Hand the carried item over to the citizen at the position: the courier's action.
+    Deliver(Pos),
+    /// Serve the meal to the citizen at the position: the cook's action.
+    Serve(Pos),
 }
 
 /// The farmer's step: walk toward the crop while it is farther than `reach`, harvest it
@@ -824,6 +1909,133 @@ pub fn step_toward(from: [f64; 3], to: Pos, stride: f64) -> [f64; 3] {
         from[1],
         from[2] + dz / distance * stride,
     ]
+}
+
+/// One approach step for a working citizen: walk toward `target` while it is farther than
+/// `reach` horizontally (one `stride` per work tick, keeping the citizen's height), and `act` at
+/// the target once within reach.
+fn approach(
+    from: [f64; 3],
+    target: Pos,
+    reach: f64,
+    stride: f64,
+    act: impl FnOnce(Pos) -> Step,
+) -> Step {
+    let dx = f64::from(target.x) + 0.5 - from[0];
+    let dz = f64::from(target.z) + 0.5 - from[2];
+    if dx.hypot(dz) <= reach {
+        return act(target);
+    }
+    Step::Walk(step_toward(from, target, stride))
+}
+
+/// The courier's step: walk toward the citizen that asked while it is farther than `reach`,
+/// hand the item over otherwise. None when no delivery waits.
+#[must_use]
+pub fn delivery_step(citizen: [f64; 3], target: Option<Pos>, reach: f64) -> Option<Step> {
+    Some(approach(
+        citizen,
+        target?,
+        reach,
+        DELIVERY_STRIDE,
+        Step::Deliver,
+    ))
+}
+
+/// The cook's step: walk toward the citizen it serves while it is farther than `reach`, serve
+/// the meal otherwise. None when nobody is hungry.
+#[must_use]
+pub fn cook_step(cook: [f64; 3], target: Option<Pos>, reach: f64) -> Option<Step> {
+    Some(approach(cook, target?, reach, COOK_STRIDE, Step::Serve))
+}
+
+// ---------------------------------------------------------------------------
+// The scythe: a player's harvest on use, and the wear the tool takes
+// ---------------------------------------------------------------------------
+
+/// How far a player reaches with an item: vanilla's block interaction range, 4.5 blocks
+/// (`Player.blockInteractionRange`). A crop farther than this is not in front of the player.
+pub const SCYTHE_REACH: f64 = 4.5;
+/// The durability a scythe loses for one harvest: one point, as a vanilla tool loses one per use.
+pub const SCYTHE_WEAR: i32 = 1;
+
+/// The first block cell on the ray from `eye` along `view` within `reach`, where `stops` says a
+/// cell stops the ray (a non-air block). `view` is a unit vector, so `reach` is in blocks.
+///
+/// A voxel walk, one cell boundary at a time, so no cell the ray crosses is skipped; a ray
+/// through an edge may check both cells, which errs towards finding a block. The starting cell
+/// is checked too (an eye inside a block sees it).
+#[must_use]
+pub fn ray_target(
+    eye: [f64; 3],
+    view: [f64; 3],
+    reach: f64,
+    stops: impl Fn(Pos) -> bool,
+) -> Option<Pos> {
+    let mut cell = [
+        eye[0].floor() as i32,
+        eye[1].floor() as i32,
+        eye[2].floor() as i32,
+    ];
+    // Per axis: the step's sign, the ray length to the next boundary, and the length between
+    // two boundaries (`1 / |view|`).
+    let mut step = [0i32; 3];
+    let mut t_max = [f64::INFINITY; 3];
+    let mut t_delta = [f64::INFINITY; 3];
+    for (axis, sight) in view.iter().enumerate() {
+        if *sight == 0.0 {
+            continue;
+        }
+        let forward = *sight > 0.0;
+        step[axis] = if forward { 1 } else { -1 };
+        t_delta[axis] = 1.0 / sight.abs();
+        // The first cell boundary in the look's direction (the cell's low corner backwards).
+        let boundary = f64::from(cell[axis] + if forward { 1 } else { 0 });
+        t_max[axis] = (boundary - eye[axis]) / *sight;
+    }
+    loop {
+        let pos = Pos::new(cell[0], cell[1], cell[2]);
+        if stops(pos) {
+            return Some(pos);
+        }
+        let next = t_max[0].min(t_max[1]).min(t_max[2]);
+        if next > reach {
+            return None;
+        }
+        // Every axis whose boundary is at `next` advances together, so a ray through a corner
+        // steps into the diagonal cell instead of checking it only from one side.
+        for axis in 0..3 {
+            if t_max[axis] == next {
+                cell[axis] += step[axis];
+                t_max[axis] += t_delta[axis];
+            }
+        }
+    }
+}
+
+/// What one scythe use does to the block in front.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScytheCut {
+    /// The age the crop is left at: the harvest keeps the plant, replanted.
+    pub replant: &'static str,
+    /// The durability the scythe loses.
+    pub wear: i32,
+}
+
+/// The scythe's use on `block`, whose `age` property is `age`: a mature wheat is cut and left
+/// replanted, and the scythe wears. Anything else is left alone and wears nothing.
+///
+/// The port carries one crop, so wheat is the crop; a block tag would be the general form and
+/// the SDK exposes no block-tag query (the lumberjack's `is_log` has the same reason).
+#[must_use]
+pub fn scythe_cut(block: &str, age: Option<&str>) -> Option<ScytheCut> {
+    if block != WHEAT || age != Some(WHEAT_MAX_AGE) {
+        return None;
+    }
+    Some(ScytheCut {
+        replant: WHEAT_REPLANT_AGE,
+        wear: SCYTHE_WEAR,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1043,6 +2255,53 @@ pub fn miner_next(
     Mining::Stop(MineStop::Nothing)
 }
 
+// ---------------------------------------------------------------------------
+// The guard: a hostile mob inside the colony, struck while it can be reached
+// ---------------------------------------------------------------------------
+
+/// One mob a guard could see: where it stands and whether its type is hostile. The glue reads
+/// the pin's own category (`EntityRef::classification`, `MobCategory::Monster`); the rule below
+/// decides which one is the target, so the choice is unit-tested without a world.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MobSighting {
+    pub pos: Pos,
+    pub hostile: bool,
+}
+
+/// The guard's target: the nearest hostile mob inside the colony, within [`GUARD_SEARCH`]
+/// horizontally and [`GUARD_HEIGHT`] vertically. None when nothing hostile is near.
+#[must_use]
+pub fn guard_target(guard: [f64; 3], mobs: &[MobSighting], colony: &Colony) -> Option<Pos> {
+    let centre = Pos::new(
+        guard[0].floor() as i32,
+        guard[1].floor() as i32,
+        guard[2].floor() as i32,
+    );
+    let distance = |pos: Pos| horizontal_distance(centre, pos);
+    mobs.iter()
+        .filter(|mob| {
+            mob.hostile
+                && colony.contains(mob.pos)
+                && (mob.pos.y - centre.y).abs() <= GUARD_HEIGHT
+                && distance(mob.pos) <= f64::from(GUARD_SEARCH)
+        })
+        .min_by(|a, b| distance(a.pos).total_cmp(&distance(b.pos)))
+        .map(|mob| mob.pos)
+}
+
+/// The guard's step: walk toward the mob while it is farther than `reach`, strike it otherwise.
+/// None when there is no mob.
+#[must_use]
+pub fn guard_step(citizen: [f64; 3], mob: Option<Pos>, reach: f64) -> Option<Step> {
+    let mob = mob?;
+    let dx = f64::from(mob.x) + 0.5 - citizen[0];
+    let dz = f64::from(mob.z) + 0.5 - citizen[2];
+    if dx.hypot(dz) <= reach {
+        return Some(Step::Attack(mob));
+    }
+    Some(Step::Walk(step_toward(citizen, mob, GUARD_STRIDE)))
+}
+
 /// A saved value of the colony record.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
@@ -1053,6 +2312,8 @@ pub enum Value {
     Citizens(Vec<CitizenRow>),
     /// The open requests, as they are written out.
     Requests(Vec<RequestRow>),
+    /// The cancelled requests, as they are written out.
+    Dismissed(Vec<DismissedRow>),
 }
 
 /// One roster row as it saves: the saved job spelling and the saved saturation, not a parsed
@@ -1073,6 +2334,15 @@ pub struct RequestRow {
     pub citizen: String,
     pub name: String,
     pub job: String,
+    pub need: Option<Need>,
+    pub item: String,
+}
+
+/// One cancelled-request row as it saves. `need` is `None` for a row written before the kind
+/// existed, read as a tool request like [`RequestRow`]'s.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DismissedRow {
+    pub citizen: String,
     pub need: Option<Need>,
     pub item: String,
 }
@@ -1124,6 +2394,39 @@ pub fn colony_fields(colony: &Colony) -> Vec<(&'static str, Value)> {
             Value::Long(i64::try_from(colony.dug).unwrap_or(i64::MAX)),
         ),
         (
+            "Killed",
+            Value::Long(i64::try_from(colony.killed).unwrap_or(i64::MAX)),
+        ),
+        (
+            "Meals",
+            Value::Long(i64::try_from(colony.meals).unwrap_or(i64::MAX)),
+        ),
+        (
+            "Crafted",
+            Value::Long(i64::try_from(colony.crafted).unwrap_or(i64::MAX)),
+        ),
+        ("Happiness", Value::Int(i32::from(colony.happiness))),
+        // The raid: its wave (0 = none) and its raiders' ids, so a raid survives a relaunch.
+        (
+            "RaidWave",
+            Value::Int(
+                colony
+                    .raid
+                    .as_ref()
+                    .map_or(0, |raid| i32::try_from(raid.wave).unwrap_or(i32::MAX)),
+            ),
+        ),
+        (
+            "RaidRaiders",
+            Value::Str(
+                colony
+                    .raid
+                    .as_ref()
+                    .map(|raid| raid.raiders.join(","))
+                    .unwrap_or_default(),
+            ),
+        ),
+        (
             "Citizens",
             Value::Citizens(
                 colony
@@ -1150,6 +2453,20 @@ pub fn colony_fields(colony: &Colony) -> Vec<(&'static str, Value)> {
                         job: request.job.id().to_owned(),
                         need: Some(request.need),
                         item: request.item.clone(),
+                    })
+                    .collect(),
+            ),
+        ),
+        (
+            "Dismissed",
+            Value::Dismissed(
+                colony
+                    .dismissed
+                    .iter()
+                    .map(|cancelled| DismissedRow {
+                        citizen: cancelled.citizen.clone(),
+                        need: Some(cancelled.need),
+                        item: cancelled.item.clone(),
                     })
                     .collect(),
             ),
@@ -1224,6 +2541,39 @@ pub fn colony_from_fields(fields: &[(&str, Value)]) -> Result<Colony, RecordErro
         Some(_) => return Err(RecordError::Kind("Requests")),
         None => {}
     }
+    // A cancellation is optional too: a record saved before the request GUI existed has none.
+    let mut dismissed = Vec::new();
+    match map.get("Dismissed") {
+        Some(Value::Dismissed(rows)) => {
+            for row in rows {
+                dismissed.push(Dismissed {
+                    citizen: row.citizen.clone(),
+                    // A row saved before the kind existed was a tool request.
+                    need: row.need.unwrap_or(Need::Tool),
+                    item: row.item.clone(),
+                });
+            }
+        }
+        Some(_) => return Err(RecordError::Kind("Dismissed")),
+        None => {}
+    }
+    // A raid a record saved before it existed does not carry: no raid (wave 0).
+    let raid = match map.get("RaidWave") {
+        Some(Value::Int(0)) | None => None,
+        Some(Value::Int(wave)) => Some(Raid {
+            wave: u32::try_from(*wave).map_err(|_| RecordError::Kind("RaidWave"))?,
+            raiders: match map.get("RaidRaiders") {
+                Some(Value::Str(ids)) => ids
+                    .split(',')
+                    .filter(|id| !id.is_empty())
+                    .map(str::to_owned)
+                    .collect(),
+                Some(_) => return Err(RecordError::Kind("RaidRaiders")),
+                None => Vec::new(),
+            },
+        }),
+        Some(_) => return Err(RecordError::Kind("RaidWave")),
+    };
     Ok(Colony {
         id: u32::try_from(int("Id")?).map_err(|_| RecordError::Kind("Id"))?,
         name: text("Name")?,
@@ -1235,7 +2585,20 @@ pub fn colony_from_fields(fields: &[(&str, Value)]) -> Result<Colony, RecordErro
         harvested: u64::try_from(long("Harvested")?).map_err(|_| RecordError::Kind("Harvested"))?,
         felled: counter("Felled")?,
         dug: counter("Dug")?,
+        killed: counter("Killed")?,
+        meals: counter("Meals")?,
+        crafted: counter("Crafted")?,
+        // A record saved before happiness existed: a colony at its maximum, as a new one is.
+        happiness: match map.get("Happiness") {
+            Some(Value::Int(value)) => {
+                u8::try_from(*value).map_err(|_| RecordError::Kind("Happiness"))?
+            }
+            Some(_) => return Err(RecordError::Kind("Happiness")),
+            None => MAX_HAPPINESS,
+        },
+        raid,
         requests,
+        dismissed,
         citizens,
     })
 }
@@ -1356,6 +2719,131 @@ mod tests {
         assert_eq!(clamp_size(99), MAX_COLONY_SIZE_CHUNKS);
     }
 
+    #[test]
+    fn a_huts_claim_grows_the_colony_from_its_chunk() {
+        // The town hall at chunk (125, 0): a hut four chunks east claims chunk 129 ± 1, whose
+        // farthest chunk is 5, so the colony's square grows from 4 to 5 chunks (64 -> 80).
+        let hall = Pos::new(2000, 101, 0);
+        assert_eq!(claimed_size(4, hall, Pos::new(2064, 101, 0), 1), 5);
+        assert_eq!(radius_blocks(5), 80);
+    }
+
+    #[test]
+    fn a_hut_in_the_halls_own_chunk_changes_nothing() {
+        let hall = Pos::new(2000, 101, 0);
+        assert_eq!(claimed_size(4, hall, Pos::new(2003, 101, 3), 1), 4);
+    }
+
+    #[test]
+    fn a_huts_claim_never_passes_the_maximum() {
+        let hall = Pos::new(2000, 101, 0);
+        // Twenty chunks out with a range of one would reach chunk 21, which the claim skips.
+        assert_eq!(
+            claimed_size(4, hall, Pos::new(2320, 101, 0), 1),
+            MAX_COLONY_SIZE_CHUNKS
+        );
+        assert_eq!(radius_blocks(MAX_COLONY_SIZE_CHUNKS), 320);
+        // Far past the maximum every chunk of the square is skipped, so nothing grows.
+        assert_eq!(claimed_size(4, hall, Pos::new(2600, 101, 0), 1), 4);
+    }
+
+    #[test]
+    fn the_guard_towers_claim_is_wider_than_the_other_huts() {
+        assert_eq!(claim_range_at(GUARD_HUT, 1), 2);
+        assert_eq!(claim_range_at(FARMER_HUT, 1), 1);
+        // Nineteen chunks out with a range of two reaches chunk 21: capped at 20.
+        let hall = Pos::new(2000, 101, 0);
+        assert_eq!(
+            claimed_size(
+                19,
+                hall,
+                Pos::new(2304, 101, 0),
+                claim_range_at(GUARD_HUT, 1)
+            ),
+            MAX_COLONY_SIZE_CHUNKS
+        );
+    }
+
+    #[test]
+    fn the_size_change_line_is_upstreams() {
+        assert_eq!(
+            size_change_line(1, "farmer's hut"),
+            "All land within 1 chunks of farmer's hut has been claimed."
+        );
+    }
+
+    #[test]
+    fn a_buildings_claim_radius_follows_its_level() {
+        // AbstractBuilding: 1 at levels 1-3, 2 at 4-5.
+        let farmer: Vec<i32> = (1..=MAX_BUILDING_LEVEL)
+            .map(|level| claim_range_at(FARMER_HUT, level))
+            .collect();
+        assert_eq!(farmer, vec![1, 1, 1, 2, 2]);
+        // The guard tower overrides it: 2 at level 1, 3 above (BuildingGuardTower.java:52).
+        let guard: Vec<i32> = (1..=MAX_BUILDING_LEVEL)
+            .map(|level| claim_range_at(GUARD_HUT, level))
+            .collect();
+        assert_eq!(guard, vec![2, 3, 3, 3, 3]);
+        // The town hall's own table (BuildingTownHall.java:182).
+        let hall: Vec<i32> = (1..=MAX_BUILDING_LEVEL)
+            .map(|level| claim_range_at(TOWN_HALL, level))
+            .collect();
+        assert_eq!(hall, vec![1, 1, 2, 3, 5]);
+        // A level outside 1..=5 is clamped to the building's range.
+        assert_eq!(claim_range_at(FARMER_HUT, 0), 1);
+        assert_eq!(claim_range_at(FARMER_HUT, 9), 2);
+    }
+
+    #[test]
+    fn a_level_crossing_the_breakpoint_widens_the_claim() {
+        // The slice-15 scenario: a hut four chunks from the hall. Range 1 reaches chunk five,
+        // range 2 chunk six (96 blocks).
+        let hall = Pos::new(2000, 101, 0);
+        let hut = Pos::new(2064, 101, 0);
+        assert_eq!(claimed_size(5, hall, hut, claim_range_at(FARMER_HUT, 3)), 5);
+        assert_eq!(claimed_size(5, hall, hut, claim_range_at(FARMER_HUT, 4)), 6);
+
+        assert_eq!(radius_blocks(6), 96);
+    }
+
+    #[test]
+    fn an_upgrade_stops_at_the_maximum_level() {
+        assert_eq!(upgraded_level(1), 2);
+        assert_eq!(upgraded_level(3), 4);
+        assert_eq!(upgraded_level(MAX_BUILDING_LEVEL), MAX_BUILDING_LEVEL);
+        // A level read from an old or damaged record is brought into range first.
+        assert_eq!(upgraded_level(0), 2);
+        assert_eq!(upgraded_level(9), MAX_BUILDING_LEVEL);
+    }
+
+    #[test]
+    fn a_level_reads_as_its_job_info_suffix() {
+        assert_eq!(level_suffix(Some(1)), ", level 1");
+        assert_eq!(level_suffix(Some(4)), ", level 4");
+        assert_eq!(level_suffix(Some(0)), ", level 1");
+        assert_eq!(level_suffix(Some(9)), ", level 5");
+        assert_eq!(level_suffix(None), "");
+    }
+
+    #[test]
+    fn a_hut_resolves_from_the_names_a_player_types() {
+        assert_eq!(hut_for("farmer"), Some(FARMER_HUT));
+        assert_eq!(hut_for("blockhutfarmer"), Some(FARMER_HUT));
+        assert_eq!(hut_for("minecolonies:blockhutfarmer"), Some(FARMER_HUT));
+        assert_eq!(hut_for("mine"), Some(MINER_HUT));
+        assert_eq!(hut_for("guardtower"), Some(GUARD_HUT));
+        assert_eq!(hut_for("dininghall"), Some(COOK_HUT));
+        assert_eq!(hut_for("minecolonies:blockhutsawmill"), Some(SAWMILL_HUT));
+        assert_eq!(hut_for("no_such_building"), None);
+    }
+
+    #[test]
+    fn a_building_names_its_job() {
+        assert_eq!(job_of_building(FARMER_HUT), Some(Job::Farmer));
+        assert_eq!(job_of_building(GUARD_HUT), Some(Job::Guard));
+        assert_eq!(job_of_building("minecraft:dirt"), None);
+    }
+
     // --- founding --------------------------------------------------------------------------
 
     #[test]
@@ -1453,6 +2941,57 @@ mod tests {
         ));
     }
 
+    // --- the saved colony index -------------------------------------------------------------
+
+    fn saved(id: u32, name: &str, x: i32, z: i32) -> TownHall {
+        existing(id, name, &owner().id, x, z)
+    }
+
+    #[test]
+    fn a_hall_whose_chunk_is_not_loaded_is_still_known() {
+        let mut index = ColonyIndex::default();
+        assert!(index.record(saved(1, "Riverside", 200, 0)));
+        // No live hall: the block entity's chunk is unloaded, the index is the witness.
+        assert_eq!(index.merged(&[]), vec![saved(1, "Riverside", 200, 0)]);
+    }
+
+    #[test]
+    fn a_live_hall_replaces_its_saved_row() {
+        let mut index = ColonyIndex::default();
+        index.record(saved(1, "Old name", 200, 0));
+        let live = [saved(1, "Riverside", 210, 0)];
+        assert_eq!(index.merged(&live), vec![saved(1, "Riverside", 210, 0)]);
+    }
+
+    #[test]
+    fn recording_the_same_hall_twice_keeps_one_row_and_says_unchanged() {
+        let mut index = ColonyIndex::default();
+        assert!(index.record(saved(1, "Riverside", 200, 0)));
+        assert!(!index.record(saved(1, "Riverside", 200, 0)));
+        assert_eq!(index.rows(), &[saved(1, "Riverside", 200, 0)]);
+    }
+
+    #[test]
+    fn a_hall_founded_before_the_index_is_added_by_the_merge() {
+        let index = ColonyIndex::default();
+        assert_eq!(
+            index.merged(&[saved(2, "Old Town", 900, 900)]),
+            vec![saved(2, "Old Town", 900, 900)]
+        );
+    }
+
+    #[test]
+    fn a_saved_hall_200_blocks_away_refuses_its_owner() {
+        let mut index = ColonyIndex::default();
+        index.record(saved(1, "Riverside", 200, 0));
+        // The far site sees no hall in its loaded chunks; the index is the only witness.
+        let known = index.merged(&[]);
+        match founding_refusal("Second", Some(&owner()), Pos::new(400, 101, 0), &known) {
+            Err(Refusal::AlreadyOwned { colony }) => assert_eq!(colony, "Riverside"),
+            other => panic!("expected AlreadyOwned, got {other:?}"),
+        }
+    }
+
     // --- the record ------------------------------------------------------------------------
 
     fn colony() -> Colony {
@@ -1467,7 +3006,13 @@ mod tests {
             harvested: 9,
             felled: 3,
             dug: 5,
+            killed: 0,
+            meals: 0,
+            crafted: 2,
+            happiness: MAX_HAPPINESS,
+            raid: None,
             requests: Vec::new(),
+            dismissed: Vec::new(),
             citizens: vec![
                 Citizen {
                     id: "c-1".to_owned(),
@@ -1511,8 +3056,15 @@ mod tests {
                 "Harvested",
                 "Felled",
                 "Dug",
+                "Killed",
+                "Meals",
+                "Crafted",
+                "Happiness",
+                "RaidWave",
+                "RaidRaiders",
                 "Citizens",
-                "Requests"
+                "Requests",
+                "Dismissed"
             ]
         );
     }
@@ -1546,14 +3098,14 @@ mod tests {
                 *value = Value::Citizens(vec![CitizenRow {
                     id: "c-1".to_owned(),
                     name: "Ada".to_owned(),
-                    job: "guard".to_owned(),
+                    job: "crafter".to_owned(),
                     saturation: Some(MAX_SATURATION),
                 }]);
             }
         }
         assert_eq!(
             colony_from_fields(&fields),
-            Err(RecordError::Job("guard".to_owned()))
+            Err(RecordError::Job("crafter".to_owned()))
         );
     }
 
@@ -1580,10 +3132,10 @@ mod tests {
 
     #[test]
     fn a_job_round_trips_through_its_id() {
-        for job in [Job::Unemployed, Job::Farmer] {
+        for job in [Job::Unemployed, Job::Farmer, Job::Guard, Job::Builder] {
             assert_eq!(Job::from_id(job.id()), Some(job));
         }
-        assert_eq!(Job::from_id("guard"), None);
+        assert_eq!(Job::from_id("crafter"), None);
     }
 
     #[test]
@@ -1739,6 +3291,92 @@ mod tests {
             (to[0] - 0.5).abs() < 1e-9 && (to[2] - 0.5).abs() < 1e-9,
             "{to:?}"
         );
+    }
+
+    // --- the scythe --------------------------------------------------------------------------
+
+    /// A ray's stopper: exactly the cells in the list.
+    fn stops_at(blocks: &[(i32, i32, i32)]) -> impl Fn(Pos) -> bool {
+        let blocks: Vec<Pos> = blocks
+            .iter()
+            .map(|(x, y, z)| Pos::new(*x, *y, *z))
+            .collect();
+        move |pos| blocks.contains(&pos)
+    }
+
+    #[test]
+    fn a_ray_finds_the_block_it_points_at() {
+        let stops = stops_at(&[(0, 2, 3)]);
+        assert_eq!(
+            ray_target([0.5, 2.5, 0.5], [0.0, 0.0, 1.0], SCYTHE_REACH, stops),
+            Some(Pos::new(0, 2, 3))
+        );
+    }
+
+    #[test]
+    fn a_ray_stops_at_the_nearest_block() {
+        let stops = stops_at(&[(0, 2, 2), (0, 2, 1)]);
+        assert_eq!(
+            ray_target([0.5, 2.5, 0.5], [0.0, 0.0, 1.0], SCYTHE_REACH, stops),
+            Some(Pos::new(0, 2, 1))
+        );
+    }
+
+    #[test]
+    fn a_ray_does_not_reach_past_its_reach() {
+        let stops = stops_at(&[(0, 2, 6)]);
+        assert_eq!(
+            ray_target([0.5, 2.5, 0.5], [0.0, 0.0, 1.0], SCYTHE_REACH, stops),
+            None
+        );
+    }
+
+    #[test]
+    fn a_ray_checks_the_cell_its_eye_is_in() {
+        let stops = stops_at(&[(0, 2, 0)]);
+        assert_eq!(
+            ray_target([0.5, 2.5, 0.5], [0.0, 0.0, 1.0], SCYTHE_REACH, stops),
+            Some(Pos::new(0, 2, 0))
+        );
+    }
+
+    #[test]
+    fn a_ray_through_a_corner_still_checks_the_diagonal_cell() {
+        // A 45-degree ray from a cell's middle crosses the cell edge exactly: the diagonal cell
+        // is only touched at that edge, and a walk that skipped it would miss a crop there.
+        let diagonal = std::f64::consts::FRAC_1_SQRT_2;
+        let stops = stops_at(&[(1, 2, 1)]);
+        assert_eq!(
+            ray_target(
+                [0.5, 2.5, 0.5],
+                [diagonal, 0.0, diagonal],
+                SCYTHE_REACH,
+                stops
+            ),
+            Some(Pos::new(1, 2, 1))
+        );
+    }
+
+    #[test]
+    fn a_mature_crop_is_cut_and_the_scythe_wears() {
+        assert_eq!(
+            scythe_cut(WHEAT, Some(WHEAT_MAX_AGE)),
+            Some(ScytheCut {
+                replant: WHEAT_REPLANT_AGE,
+                wear: SCYTHE_WEAR,
+            })
+        );
+    }
+
+    #[test]
+    fn an_immature_crop_is_left_and_the_scythe_does_not_wear() {
+        assert_eq!(scythe_cut(WHEAT, Some("3")), None);
+        assert_eq!(scythe_cut(WHEAT, None), None);
+    }
+
+    #[test]
+    fn the_scythe_cuts_crops_and_nothing_else() {
+        assert_eq!(scythe_cut("minecraft:stone", Some(WHEAT_MAX_AGE)), None);
     }
 
     // --- the lumberjack ---------------------------------------------------------------------
@@ -2016,7 +3654,7 @@ mod tests {
         assert_eq!(Job::Lumberjack.delay(), Some(LUMBERJACK_DELAY_TICKS));
         assert_eq!(Job::Miner.delay(), Some(MINER_DELAY_TICKS));
         assert_eq!(
-            Job::from_id("guard"),
+            Job::from_id("crafter"),
             None,
             "a job this slice does not implement"
         );
@@ -2026,9 +3664,18 @@ mod tests {
 
     #[test]
     fn every_working_job_names_the_building_its_rule_needs() {
-        // Upstream gives each job a building; the port now carries all three blocks, so no
+        // Upstream gives each job a building; the port now carries all of them, so no
         // working job is assignable without one (the 0.2.4 deviation, closed).
-        for job in [Job::Farmer, Job::Lumberjack, Job::Miner] {
+        for job in [
+            Job::Farmer,
+            Job::Lumberjack,
+            Job::Miner,
+            Job::Guard,
+            Job::Cook,
+            Job::Sawmill,
+            Job::Stonemason,
+            Job::Deliveryman,
+        ] {
             let building = job.building().expect("a working job needs its building");
             assert!(is_hut(building), "{building} is not one of the port's huts");
             assert!(
@@ -2039,9 +3686,22 @@ mod tests {
         }
         assert_eq!(Job::Unemployed.building(), None);
         assert_eq!(Job::Unemployed.building_label(), None);
+        // The builder has its own hut now: upstream's Builder's Hut (`blockhutbuilder`).
+        assert_eq!(Job::Builder.building(), Some(BUILDER_HUT));
+        assert_eq!(Job::Builder.building_label(), Some("builder's hut"));
+        // The courier has its own hut now: upstream's Courier's Hut (`blockhutdeliveryman`).
+        assert_eq!(
+            Job::Deliveryman.building(),
+            Some("minecolonies:blockhutdeliveryman")
+        );
+        assert_eq!(Job::Deliveryman.building_label(), Some("courier's hut"));
         assert_eq!(Job::Farmer.building(), Some(FARMER_HUT));
         assert_eq!(Job::Lumberjack.building(), Some(LUMBERJACK_HUT));
         assert_eq!(Job::Miner.building(), Some(MINER_HUT));
+        assert_eq!(Job::Guard.building(), Some(GUARD_HUT));
+        assert_eq!(Job::Cook.building(), Some(COOK_HUT));
+        assert_eq!(Job::Sawmill.building(), Some(SAWMILL_HUT));
+        assert_eq!(Job::Stonemason.building(), Some(STONEMASON_HUT));
     }
 
     #[test]
@@ -2058,22 +3718,67 @@ mod tests {
         assert_eq!(building_status(Job::Farmer, false), "farmer's hut missing");
         assert_eq!(building_status(Job::Miner, true), "mine present");
         assert_eq!(building_status(Job::Miner, false), "mine missing");
+        assert_eq!(building_status(Job::Guard, true), "guard tower present");
+        assert_eq!(building_status(Job::Guard, false), "guard tower missing");
+        assert_eq!(building_status(Job::Cook, true), "dining hall present");
+        assert_eq!(building_status(Job::Cook, false), "dining hall missing");
+        assert_eq!(building_status(Job::Sawmill, true), "sawmill present");
+        assert_eq!(building_status(Job::Sawmill, false), "sawmill missing");
+        assert_eq!(
+            building_status(Job::Stonemason, true),
+            "stonemason's hut present"
+        );
+        assert_eq!(
+            building_status(Job::Stonemason, false),
+            "stonemason's hut missing"
+        );
+        assert_eq!(
+            building_status(Job::Deliveryman, true),
+            "courier's hut present"
+        );
+        assert_eq!(
+            building_status(Job::Deliveryman, false),
+            "courier's hut missing"
+        );
+        assert_eq!(building_status(Job::Builder, true), "builder's hut present");
+        assert_eq!(
+            building_status(Job::Builder, false),
+            "builder's hut missing"
+        );
         assert_eq!(building_status(Job::Unemployed, true), "no building");
     }
 
     #[test]
-    fn the_huts_are_the_three_blocks_the_port_carries() {
-        assert_eq!(HUTS.len(), 3);
+    fn the_builder_has_its_own_hut() {
+        assert_eq!(
+            Job::Builder.building(),
+            Some("minecolonies:blockhutbuilder")
+        );
+        assert_eq!(Job::Builder.building_label(), Some("builder's hut"));
+        assert_eq!(building_status(Job::Builder, true), "builder's hut present");
+        assert_eq!(
+            building_status(Job::Builder, false),
+            "builder's hut missing"
+        );
+        assert!(is_hut("minecolonies:blockhutbuilder"));
+        assert!(HUTS.contains(&"minecolonies:blockhutbuilder"));
+    }
+
+    #[test]
+    fn the_huts_are_the_ten_blocks_the_port_carries() {
+        assert_eq!(HUTS.len(), 10);
+        assert!(
+            HUTS.contains(&"minecolonies:blockhutdeliveryman"),
+            "the Courier's Hut is a hut the port carries"
+        );
+        assert!(
+            HUTS.contains(&"minecolonies:blockhutwarehouse"),
+            "the Warehouse is a hut the port carries"
+        );
         for hut in HUTS {
             assert!(is_hut(hut), "{hut} is carried but not recognised");
         }
-        for other in [
-            TOWN_HALL,
-            "minecolonies:blockhutbuilder",
-            "minecraft:chest",
-            "minecraft:oak_planks",
-            "",
-        ] {
+        for other in [TOWN_HALL, "minecraft:chest", "minecraft:oak_planks", ""] {
             assert!(!is_hut(other), "{other} is not a hut");
         }
     }
@@ -2118,6 +3823,7 @@ mod tests {
             (Job::Farmer, FARMER_TOOL),
             (Job::Lumberjack, LUMBERJACK_TOOL),
             (Job::Miner, MINER_TOOL),
+            (Job::Guard, GUARD_TOOL),
         ] {
             let tool = job.tool().expect("a working job needs its tool");
             assert_eq!(tool.job, job, "the tool names the job that asks for it");
@@ -2241,7 +3947,17 @@ mod tests {
 
     #[test]
     fn every_working_job_names_the_food_its_citizen_needs() {
-        for job in [Job::Farmer, Job::Lumberjack, Job::Miner] {
+        for job in [
+            Job::Farmer,
+            Job::Lumberjack,
+            Job::Miner,
+            Job::Guard,
+            Job::Cook,
+            Job::Sawmill,
+            Job::Stonemason,
+            Job::Builder,
+            Job::Deliveryman,
+        ] {
             let food = job.food().expect("a working citizen eats");
             assert_eq!(food.item, FOOD, "{} eats the colony's meal", job.label());
         }
@@ -2325,10 +4041,238 @@ mod tests {
     }
 
     #[test]
+    fn a_delivered_meal_feeds_a_hungry_citizen_and_settles_its_request() {
+        let mut colony = colony();
+        for _ in 0..MAX_SATURATION {
+            colony.spend_saturation("c-2");
+        }
+        assert!(colony.request(food_request()));
+        assert!(
+            colony.deliver_meal("c-2"),
+            "a hungry citizen eats the delivered meal"
+        );
+        assert_eq!(
+            colony.citizen("c-2").map(|citizen| citizen.saturation),
+            Some(MAX_SATURATION),
+            "the meal restores the citizen"
+        );
+        assert!(
+            colony.open_request("c-2").is_none(),
+            "the meal settles the request"
+        );
+        // A citizen that is no longer hungry: its request is settled, the meal is not eaten.
+        assert!(colony.request(food_request()));
+        assert!(colony.deliver_meal("c-2"));
+        assert_eq!(
+            colony.citizen("c-2").map(|citizen| citizen.saturation),
+            Some(MAX_SATURATION)
+        );
+        assert!(colony.open_request("c-2").is_none());
+        assert!(
+            !colony.deliver_meal("c-9"),
+            "an absent citizen changes nothing"
+        );
+    }
+
+    #[test]
     fn job_info_reads_the_saturation_the_way_the_command_says_it() {
         assert_eq!(saturation_status(MAX_SATURATION), "saturation 60/60");
         assert_eq!(saturation_status(0), "saturation 0/60 (hungry)");
         assert_eq!(saturation_status(37), "saturation 37/60");
+    }
+
+    #[test]
+    fn a_new_colony_starts_happy() {
+        let colony = Colony::founded(
+            founding_refusal("Riverside", Some(&owner()), centre(), &[]).expect("a free site"),
+            7,
+        );
+        assert_eq!(colony.happiness, MAX_HAPPINESS);
+    }
+
+    #[test]
+    fn a_fed_work_tick_gives_one_point_back() {
+        let mut colony = colony();
+        colony.happiness = 8;
+        assert_eq!(colony.work_tick("c-2"), Some(MAX_SATURATION - 1));
+        assert_eq!(
+            colony.happiness, 9,
+            "a fed worker's tick recovers one point"
+        );
+        assert_eq!(
+            colony.work_tick("c-9"),
+            None,
+            "an absent citizen moves nothing"
+        );
+        assert_eq!(colony.happiness, 9);
+    }
+
+    #[test]
+    fn the_tick_that_starves_a_citizen_costs_one_happiness() {
+        let mut colony = colony();
+        for _ in 0..MAX_SATURATION - 1 {
+            colony.work_tick("c-2");
+        }
+        assert_eq!(
+            colony.happiness, MAX_HAPPINESS,
+            "a fed citizen costs nothing"
+        );
+        assert_eq!(colony.work_tick("c-2"), Some(0));
+        assert_eq!(colony.happiness, MAX_HAPPINESS - 1);
+        // The hungry work ticks after it cost nothing more: one point per starving spell.
+        for _ in 0..5 {
+            assert_eq!(colony.work_tick("c-2"), Some(0));
+        }
+        assert_eq!(colony.happiness, MAX_HAPPINESS - 1);
+    }
+
+    #[test]
+    fn a_meal_gives_the_lost_point_back() {
+        let mut colony = colony();
+        for _ in 0..MAX_SATURATION {
+            colony.work_tick("c-2");
+        }
+        assert_eq!(colony.happiness, MAX_HAPPINESS - 1);
+        assert!(colony.feed("c-2"), "a hungry citizen eats the meal");
+        assert_eq!(colony.happiness, MAX_HAPPINESS);
+    }
+
+    #[test]
+    fn happiness_stays_between_zero_and_ten() {
+        let mut colony = colony();
+        for _ in 0..20 {
+            for _ in 0..MAX_SATURATION {
+                colony.work_tick("c-2");
+            }
+            colony.feed("c-2");
+        }
+        assert_eq!(colony.happiness, MAX_HAPPINESS, "the recovery is capped");
+        // One starving spell from the floor: the loss is clamped, never wrapped.
+        colony.happiness = 0;
+        let mut hungry = colony.clone();
+        hungry.citizens[1].saturation = 1;
+        assert_eq!(hungry.work_tick("c-2"), Some(0));
+        assert_eq!(hungry.happiness, 0);
+    }
+
+    #[test]
+    fn the_happiness_line_reads_the_way_the_command_says_it() {
+        assert_eq!(happiness_status(MAX_HAPPINESS), "happiness 10/10");
+        assert_eq!(happiness_status(9), "happiness 9/10");
+        assert_eq!(happiness_status(0), "happiness 0/10");
+    }
+
+    #[test]
+    fn the_record_carries_the_happiness() {
+        let mut colony = colony();
+        colony.happiness = 9;
+        let fields = colony_fields(&colony);
+        assert!(
+            fields
+                .iter()
+                .any(|(key, value)| *key == "Happiness" && *value == Value::Int(9)),
+            "the record writes the happiness"
+        );
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    #[test]
+    fn a_colony_saved_before_happiness_existed_reads_full() {
+        let mut fields = colony_fields(&colony());
+        fields.retain(|(key, _)| *key != "Happiness");
+        let read = colony_from_fields(&fields).expect("a 0.2.14 colony still reads");
+        assert_eq!(read.happiness, MAX_HAPPINESS);
+    }
+
+    #[test]
+    fn a_raid_reads_its_wave_of_the_total() {
+        assert_eq!(raid_status(1), "raid 1/3");
+        assert_eq!(raid_status(2), "raid 2/3");
+        assert_eq!(raid_status(RAID_WAVES), "raid 3/3");
+        assert_eq!(
+            raid_status(9),
+            "raid 3/3",
+            "the read is clamped to the waves"
+        );
+        let mut colony = colony();
+        assert_eq!(colony.raid_line(), NO_RAID);
+        assert!(colony.start_raid(vec!["r-1".to_owned()]));
+        assert_eq!(colony.raid_line(), "raid 1/3");
+    }
+
+    #[test]
+    fn a_colony_has_one_raid_at_a_time() {
+        let mut colony = colony();
+        assert!(colony.start_raid(vec!["r-1".to_owned()]));
+        assert!(
+            !colony.start_raid(vec!["r-2".to_owned()]),
+            "a second raid is refused"
+        );
+        let raid = colony.raid().expect("the first raid still runs");
+        assert_eq!(raid.wave, 1);
+        assert_eq!(raid.raiders, vec!["r-1".to_owned()]);
+    }
+
+    #[test]
+    fn the_last_wave_ends_the_raid_and_costs_one_happiness() {
+        let mut colony = colony();
+        assert!(colony.start_raid(vec!["r-1".to_owned()]));
+        assert!(!colony.raid_on_last_wave());
+        assert!(colony.set_raid_wave(2, vec!["r-2".to_owned()]));
+        assert!(!colony.raid_on_last_wave());
+        assert!(colony.set_raid_wave(3, vec!["r-3".to_owned()]));
+        assert!(colony.raid_on_last_wave(), "wave 3 is the last");
+        assert!(colony.finish_raid());
+        assert_eq!(colony.raid_line(), NO_RAID);
+        assert_eq!(colony.happiness, MAX_HAPPINESS - 1);
+        assert!(!colony.finish_raid(), "a raid ends once");
+        assert_eq!(
+            colony.happiness,
+            MAX_HAPPINESS - 1,
+            "a second finish costs nothing"
+        );
+    }
+
+    #[test]
+    fn the_raid_stops_at_the_last_wave() {
+        let mut colony = colony();
+        assert!(!colony.set_raid_wave(2, Vec::new()), "no raid to move");
+        colony.start_raid(Vec::new());
+        assert!(colony.set_raid_wave(9, Vec::new()));
+        assert_eq!(colony.raid_line(), "raid 3/3");
+    }
+
+    #[test]
+    fn an_abandoned_raid_costs_no_happiness() {
+        let mut colony = colony();
+        colony.start_raid(Vec::new());
+        assert!(colony.abandon_raid());
+        assert_eq!(colony.raid_line(), NO_RAID);
+        assert_eq!(colony.happiness, MAX_HAPPINESS);
+        assert!(!colony.abandon_raid(), "a raid is abandoned once");
+    }
+
+    #[test]
+    fn the_record_carries_the_raid() {
+        let mut colony = colony();
+        colony.start_raid(vec!["r-1".to_owned(), "r-2".to_owned()]);
+        colony.set_raid_wave(2, vec!["r-3".to_owned()]);
+        let fields = colony_fields(&colony);
+        assert!(
+            fields
+                .iter()
+                .any(|(key, value)| *key == "RaidWave" && *value == Value::Int(2)),
+            "the record writes the raid's wave"
+        );
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    #[test]
+    fn a_colony_saved_before_raids_existed_reads_no_raid() {
+        let mut fields = colony_fields(&colony());
+        fields.retain(|(key, _)| *key != "RaidWave" && *key != "RaidRaiders");
+        let read = colony_from_fields(&fields).expect("a 0.2.19 colony still reads");
+        assert_eq!(read.raid_line(), NO_RAID);
     }
 
     #[test]
@@ -2402,6 +4346,1141 @@ mod tests {
             read.open_request("c-2").map(|request| request.need),
             Some(Need::Tool),
             "0.2.6's only request family was the tool"
+        );
+    }
+
+    // --- the request GUI ---------------------------------------------------------------------
+
+    #[test]
+    fn the_requests_menu_shows_one_request_per_row() {
+        let requests = [bo_request(), food_request()];
+        let items = request_menu_items(&requests);
+        assert_eq!(items.len(), REQUEST_MENU_SLOTS);
+        assert_eq!(items[0], Some(LUMBERJACK_TOOL));
+        assert_eq!(items[1], Some(FOOD));
+        assert!(items[2..].iter().all(Option::is_none));
+        assert_eq!(request_at_slot(&requests, 1), Some(&requests[1]));
+        assert_eq!(
+            request_at_slot(&requests, REQUEST_MENU_SLOTS),
+            None,
+            "a slot past the menu is not a request"
+        );
+        assert_eq!(request_at_slot(&requests, usize::MAX), None);
+        assert!(request_menu_items(&[]).iter().all(Option::is_none));
+        assert_eq!(REQUEST_MENU_TITLE, "Requests", "the jar's own window title");
+        assert_eq!(REQUEST_MENU_ID, "minecolonies:requests");
+    }
+
+    #[test]
+    fn a_citizens_window_lists_only_that_citizens_requests() {
+        let mut ada = bo_request();
+        ada.citizen = "c-1".to_owned();
+        ada.name = "Ada".to_owned();
+        let requests = [bo_request(), ada.clone()];
+        let bo = citizen_requests(&requests, "c-2");
+        assert_eq!(bo, vec![bo_request()]);
+        assert_eq!(citizen_requests(&requests, "c-1"), vec![ada]);
+        assert!(
+            citizen_requests(&requests, "c-9").is_empty(),
+            "a citizen with no request has an empty window"
+        );
+        let items = request_menu_items(&bo);
+        assert_eq!(items.len(), REQUEST_MENU_SLOTS);
+        assert_eq!(items[0], Some(LUMBERJACK_TOOL));
+        assert!(items[1..].iter().all(Option::is_none));
+        assert_eq!(CITIZEN_REQUEST_MENU_ID, "minecolonies:citizen_requests");
+        assert_ne!(
+            CITIZEN_REQUEST_MENU_ID, REQUEST_MENU_ID,
+            "the citizen's own window is its own menu"
+        );
+    }
+
+    #[test]
+    fn a_cancelled_request_is_not_reopened_until_the_need_changes() {
+        let mut colony = colony();
+        colony.request(bo_request());
+        assert!(colony.dismiss("c-2"), "the open request is cancelled");
+        assert!(!colony.dismiss("c-2"), "nothing is left to cancel");
+        assert!(colony.requests.is_empty());
+        assert!(colony.is_dismissed("c-2", Need::Tool, LUMBERJACK_TOOL));
+        assert!(!colony.is_dismissed("c-2", Need::Food, FOOD));
+        assert!(
+            !colony.request(bo_request()),
+            "the same need is not reopened"
+        );
+        assert!(colony.requests.is_empty());
+        // A different need is a new request, and supersedes the old cancellation.
+        let mut food = food_request();
+        food.citizen = "c-2".to_owned();
+        assert!(colony.request(food.clone()));
+        assert!(!colony.is_dismissed("c-2", Need::Tool, LUMBERJACK_TOOL));
+        assert_eq!(colony.open_request("c-2"), Some(&food));
+        // Cancelling that one, then settling it (the meal arrived, or the job changed),
+        // forgets the cancellation too.
+        assert!(colony.dismiss("c-2"));
+        assert!(colony.is_dismissed("c-2", Need::Food, FOOD));
+        assert!(
+            colony.settle("c-2"),
+            "settling clears the saved cancellation"
+        );
+        assert!(!colony.is_dismissed("c-2", Need::Food, FOOD));
+        assert!(colony.request(food));
+    }
+
+    #[test]
+    fn a_cancelled_request_round_trips_through_the_record() {
+        let mut colony = colony();
+        colony.request(bo_request());
+        colony.dismiss("c-2");
+        let fields = colony_fields(&colony);
+        let read = colony_from_fields(&fields).expect("the record reads");
+        assert_eq!(read, colony, "the cancellation saves");
+    }
+
+    // --- slice 8: the guard ------------------------------------------------------------------
+
+    fn sighting(x: i32, y: i32, z: i32, hostile: bool) -> MobSighting {
+        MobSighting {
+            pos: Pos::new(x, y, z),
+            hostile,
+        }
+    }
+
+    #[test]
+    fn a_guard_round_trips_through_its_id() {
+        assert_eq!(Job::from_id("guard"), Some(Job::Guard));
+        assert_eq!(Job::Guard.id(), "guard");
+        assert_eq!(Job::Guard.label(), "Guard");
+    }
+
+    #[test]
+    fn a_guard_needs_its_tower_and_its_sword() {
+        assert_eq!(Job::Guard.building(), Some(GUARD_HUT));
+        assert_eq!(Job::Guard.building_label(), Some("guard tower"));
+        assert_eq!(
+            Job::Guard.tool(),
+            Some(Tool {
+                job: Job::Guard,
+                item: GUARD_TOOL,
+            })
+        );
+        assert_eq!(GUARD_TOOL, "minecraft:iron_sword");
+    }
+
+    #[test]
+    fn a_guard_targets_the_nearest_hostile_mob() {
+        let colony = colony();
+        let mobs = [
+            sighting(208, 101, 0, true),
+            sighting(204, 101, 2, true),
+            sighting(206, 101, 0, true),
+        ];
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &mobs, &colony),
+            Some(Pos::new(204, 101, 2)),
+            "the nearest hostile mob, not the first listed"
+        );
+    }
+
+    #[test]
+    fn a_guard_ignores_a_friendly_mob() {
+        let colony = colony();
+        let mobs = [sighting(202, 101, 0, false)];
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &mobs, &colony),
+            None,
+            "a cow is not a guard's business"
+        );
+    }
+
+    #[test]
+    fn a_guard_ignores_a_mob_outside_the_colony() {
+        let mut colony = colony();
+        let mobs = [sighting(205, 101, 0, true)];
+        colony.size_chunks = 0;
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &mobs, &colony),
+            None,
+            "five blocks away is inside the search but outside this colony"
+        );
+        colony.size_chunks = 6;
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &mobs, &colony),
+            Some(Pos::new(205, 101, 0)),
+            "the same mob is inside the colony's claim"
+        );
+    }
+
+    #[test]
+    fn a_guard_ignores_a_mob_beyond_its_search_or_its_height() {
+        let colony = colony();
+        let far = [sighting(217, 101, 0, true)];
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &far, &colony),
+            None,
+            "17 blocks is past the 16-block search"
+        );
+        let high = [sighting(202, 104, 0, true)];
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &high, &colony),
+            None,
+            "three blocks up is above the guard's window"
+        );
+        let above = [sighting(202, 103, 0, true)];
+        assert_eq!(
+            guard_target([200.5, 101.0, 0.5], &above, &colony),
+            Some(Pos::new(202, 103, 0)),
+            "two blocks up is still in it"
+        );
+    }
+
+    #[test]
+    fn a_guard_walks_to_a_far_mob_and_attacks_a_near_one() {
+        let far = Some(Pos::new(210, 101, 0));
+        match guard_step([200.0, 101.0, 0.0], far, GUARD_REACH) {
+            Some(Step::Walk(to)) => {
+                assert!(to[0] > 200.0 && to[0] <= 200.0 + GUARD_STRIDE, "{to:?}");
+                assert!((to[1] - 101.0).abs() < f64::EPSILON);
+            }
+            other => panic!("expected a walk, got {other:?}"),
+        }
+        let near = Some(Pos::new(201, 101, 0));
+        assert_eq!(
+            guard_step([200.0, 101.0, 0.0], near, GUARD_REACH),
+            Some(Step::Attack(Pos::new(201, 101, 0)))
+        );
+        assert_eq!(guard_step([200.0, 101.0, 0.0], None, GUARD_REACH), None);
+    }
+
+    #[test]
+    fn the_record_counts_the_mobs_killed() {
+        let mut colony = colony();
+        assert_eq!(colony.killed, 0);
+        colony.count_killed(1);
+        colony.count_killed(1);
+        assert_eq!(colony.killed, 2);
+        let fields = colony_fields(&colony);
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    // --- slice 9: the cook --------------------------------------------------------------------
+
+    #[test]
+    fn a_cook_round_trips_through_its_id() {
+        assert_eq!(Job::from_id("cook"), Some(Job::Cook));
+        assert_eq!(Job::Cook.id(), "cook");
+        assert_eq!(Job::Cook.label(), "Cook");
+        assert_eq!(Job::Cook.building(), Some(COOK_HUT));
+        assert_eq!(Job::Cook.building_label(), Some("dining hall"));
+        assert_eq!(Job::Cook.delay(), Some(COOK_DELAY_TICKS));
+        assert_eq!(
+            Job::Cook.food().map(|food| food.item),
+            Some(FOOD),
+            "a cook eats the colony's meal like every worker"
+        );
+        assert_eq!(
+            Job::Cook.tool(),
+            None,
+            "the dining hall's cook needs no hand tool in this slice"
+        );
+    }
+
+    #[test]
+    fn three_wheat_bake_one_bread() {
+        assert_eq!(COOK_WHEAT, 3, "a bake takes three wheat");
+        assert_eq!(cook_bake(0), None, "an empty store bakes nothing");
+        assert_eq!(cook_bake(2), None, "two wheat are not a meal");
+        assert_eq!(cook_bake(3), Some(1), "three wheat are one bread");
+        assert_eq!(cook_bake(6), Some(1), "one bake at a time");
+    }
+
+    #[test]
+    fn job_info_reads_the_meals_baked() {
+        assert_eq!(meals_status(0), "0 meals baked");
+        assert_eq!(meals_status(1), "1 meals baked");
+        assert_eq!(meals_status(12), "12 meals baked");
+    }
+
+    #[test]
+    fn the_record_counts_the_meals_baked() {
+        let mut colony = colony();
+        assert_eq!(colony.meals, 0);
+        colony.count_meals(1);
+        colony.count_meals(1);
+        assert_eq!(colony.meals, 2);
+        let fields = colony_fields(&colony);
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    #[test]
+    fn a_record_saved_before_meals_existed_reads_zero() {
+        let mut colony = colony();
+        colony.count_meals(2);
+        let mut fields = colony_fields(&colony);
+        fields.retain(|(key, _)| *key != "Meals");
+        let read = colony_from_fields(&fields).expect("an older record still reads");
+        assert_eq!(read.meals, 0);
+    }
+
+    // --- slice 10: the sawmill (the crafter family) ------------------------------------------
+
+    #[test]
+    fn a_sawmill_round_trips_through_its_id() {
+        assert_eq!(Job::from_id("sawmill"), Some(Job::Sawmill));
+        assert_eq!(Job::Sawmill.id(), "sawmill");
+        assert_eq!(
+            Job::Sawmill.label(),
+            "Carpenter",
+            "upstream labels the sawmill's job Carpenter (com.minecolonies.job.sawmill)"
+        );
+        assert_eq!(Job::Sawmill.building(), Some(SAWMILL_HUT));
+        assert_eq!(Job::Sawmill.building_label(), Some("sawmill"));
+        assert_eq!(Job::Sawmill.delay(), Some(SAWMILL_DELAY_TICKS));
+        assert_eq!(
+            Job::Sawmill.food().map(|food| food.item),
+            Some(FOOD),
+            "a carpenter eats the colony's meal like every worker"
+        );
+        assert_eq!(
+            Job::Sawmill.tool(),
+            None,
+            "a crafter works from the store and its recipes, not a hand tool"
+        );
+    }
+
+    #[test]
+    fn one_log_becomes_four_planks() {
+        assert_eq!(SAWMILL_LOGS, 1, "a craft takes one log");
+        assert_eq!(SAWMILL_PLANKS, 4, "and gives four planks");
+        assert_eq!(sawmill_craft(0), None, "an empty store crafts nothing");
+        assert_eq!(sawmill_craft(1), Some(4), "one log is four planks");
+        assert_eq!(sawmill_craft(5), Some(4), "one craft at a time");
+    }
+
+    #[test]
+    fn job_info_reads_the_items_crafted() {
+        assert_eq!(crafted_status(0), "0 items crafted");
+        assert_eq!(crafted_status(1), "1 items crafted");
+        assert_eq!(crafted_status(12), "12 items crafted");
+    }
+
+    #[test]
+    fn the_record_counts_the_items_crafted() {
+        let mut colony = colony();
+        colony.crafted = 0;
+        colony.count_crafted(1);
+        colony.count_crafted(1);
+        assert_eq!(colony.crafted, 2);
+        let fields = colony_fields(&colony);
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    #[test]
+    fn a_record_saved_before_crafted_existed_reads_zero() {
+        let mut colony = colony();
+        colony.count_crafted(1);
+        let mut fields = colony_fields(&colony);
+        fields.retain(|(key, _)| *key != "Crafted");
+        let read = colony_from_fields(&fields).expect("an older record still reads");
+        assert_eq!(read.crafted, 0);
+    }
+
+    // --- slice 11: the stonemason (the crafter family's second hut) ---------------------------
+
+    #[test]
+    fn a_stonemason_round_trips_through_its_id() {
+        assert_eq!(Job::from_id("stonemason"), Some(Job::Stonemason));
+        assert_eq!(Job::Stonemason.id(), "stonemason");
+        assert_eq!(Job::Stonemason.label(), "Stonemason");
+        assert_eq!(Job::Stonemason.building(), Some(STONEMASON_HUT));
+        assert_eq!(Job::Stonemason.building_label(), Some("stonemason's hut"));
+        assert_eq!(Job::Stonemason.delay(), Some(STONEMASON_DELAY_TICKS));
+        assert_eq!(
+            Job::Stonemason.food().map(|food| food.item),
+            Some(FOOD),
+            "a stonemason eats the colony's meal like every worker"
+        );
+        assert_eq!(
+            Job::Stonemason.tool(),
+            None,
+            "a crafter works from the store and its recipes, not a hand tool"
+        );
+    }
+
+    #[test]
+    fn one_cobblestone_and_one_sand_make_one_sandstone() {
+        let pair = stonemason_recipe(&[(COBBLESTONE, 1), (SAND, 1)])
+            .expect("one cobblestone and one sand are a sandstone");
+        assert_eq!(
+            pair.inputs,
+            &[
+                (COBBLESTONE, STONEMASON_COBBLESTONE),
+                (SAND, STONEMASON_SAND)
+            ],
+            "a craft takes one cobblestone and one sand"
+        );
+        assert_eq!(
+            pair.output,
+            (SANDSTONE, STONEMASON_SANDSTONE),
+            "and gives one sandstone"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(COBBLESTONE, 1)]),
+            None,
+            "cobblestone alone is not a sandstone"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(SAND, 1)]),
+            None,
+            "sand alone is not a sandstone"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(COBBLESTONE, 5), (SAND, 5)]).map(|recipe| recipe.output),
+            Some((SANDSTONE, 1)),
+            "one craft at a time"
+        );
+    }
+
+    // --- slice 12: the stonemason's multi-count recipe -----------------------------------------
+
+    #[test]
+    fn the_stonemasons_end_stone_recipe_counts_both_sides() {
+        // The jar's own `crafterrecipes/stonemason/end_stone.json`: eight sandstone and one
+        // ender pearl become eight end stone -- a count greater than one on both sides.
+        let end = stonemason_recipe(&[(SANDSTONE, 8), (ENDER_PEARL, 1)])
+            .expect("eight sandstone and a pearl are the end_stone recipe");
+        assert_eq!(end.inputs.len(), 2);
+        assert_eq!(end.inputs[0], (SANDSTONE, 8), "eight sandstone");
+        assert_eq!(end.inputs[1], (ENDER_PEARL, 1), "one ender pearl");
+        assert_eq!(end.output, (END_STONE, 8), "eight end stone, not one");
+        assert_eq!(
+            stonemason_recipe(&[(SANDSTONE, 7), (ENDER_PEARL, 1)]),
+            None,
+            "seven sandstone is one short of the eight the recipe takes"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(SANDSTONE, 8)]),
+            None,
+            "no pearl, no end stone"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(ENDER_PEARL, 1)]),
+            None,
+            "no sandstone, no end stone"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(COBBLESTONE, 1), (SAND, 1)]).map(|recipe| recipe.output),
+            Some((SANDSTONE, 1)),
+            "the pair slice 11 proved still runs"
+        );
+        assert_eq!(
+            stonemason_recipe(&[]),
+            None,
+            "an empty store crafts nothing"
+        );
+    }
+
+    // --- slice 14: the stonemason's remaining jar recipes --------------------------------------
+
+    #[test]
+    fn the_stonemasons_remaining_recipes_are_the_jars_table() {
+        // The jar's `crafterrecipes/stonemason/`: one cobblestone and one prismarine shard are
+        // one prismarine; one stone bricks and one shard are one prismarine bricks; one
+        // cobblestone and one red sand are one red sandstone. Every count is the jar's default
+        // 1 (only end_stone declares one).
+        let prismarine = stonemason_recipe(&[(COBBLESTONE, 1), (PRISMARINE_SHARD, 1)])
+            .expect("one cobblestone and one prismarine shard are a prismarine");
+        assert_eq!(
+            prismarine.inputs,
+            &[(COBBLESTONE, 1), (PRISMARINE_SHARD, 1)],
+            "a prismarine takes one cobblestone and one shard"
+        );
+        assert_eq!(
+            prismarine.output,
+            (PRISMARINE, 1),
+            "and gives one prismarine"
+        );
+        let bricks = stonemason_recipe(&[(STONE_BRICKS, 1), (PRISMARINE_SHARD, 1)])
+            .expect("one stone bricks and one prismarine shard are prismarine bricks");
+        assert_eq!(
+            bricks.inputs,
+            &[(STONE_BRICKS, 1), (PRISMARINE_SHARD, 1)],
+            "prismarine bricks take one stone bricks and one shard"
+        );
+        assert_eq!(bricks.output, (PRISMARINE_BRICKS, 1));
+        let red = stonemason_recipe(&[(COBBLESTONE, 1), (RED_SAND, 1)])
+            .expect("one cobblestone and one red sand are a red sandstone");
+        assert_eq!(
+            red.inputs,
+            &[(COBBLESTONE, 1), (RED_SAND, 1)],
+            "a red sandstone takes one cobblestone and one red sand"
+        );
+        assert_eq!(red.output, (RED_SANDSTONE, 1));
+        // One of a pair is not the pair: every new recipe needs both of its inputs.
+        assert_eq!(
+            stonemason_recipe(&[(PRISMARINE_SHARD, 1)]),
+            None,
+            "a shard alone is not a prismarine"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(STONE_BRICKS, 1)]),
+            None,
+            "stone bricks alone are not prismarine bricks"
+        );
+        assert_eq!(
+            stonemason_recipe(&[(RED_SAND, 1)]),
+            None,
+            "red sand alone is not a red sandstone"
+        );
+        // The table's order decides when two recipes could run: prismarine (cobblestone and a
+        // shard) is tried before red sandstone (cobblestone and red sand).
+        assert_eq!(
+            stonemason_recipe(&[(COBBLESTONE, 1), (PRISMARINE_SHARD, 1), (RED_SAND, 1)])
+                .map(|recipe| recipe.output),
+            Some((PRISMARINE, 1)),
+            "the earlier recipe of the table runs first"
+        );
+    }
+
+    // --- slice 18: the builder and the hut's build model ---------------------------------------
+
+    fn build_hut() -> Pos {
+        Pos::new(200, 101, 0)
+    }
+
+    #[test]
+    fn the_builders_ring_is_eight_positions_around_the_hut() {
+        // The ring is the hut's eight horizontal neighbours, each exactly once, and it is
+        // complete after eight blocks: the builder's whole model of a level.
+        let hut = build_hut();
+        let ring: Vec<Pos> = (0..BUILD_STEPS)
+            .filter_map(|progress| ring_pos(hut, progress))
+            .collect();
+        assert_eq!(ring.len(), BUILD_STEPS as usize);
+        for (dx, dz) in BUILD_RING {
+            let cell = Pos::new(hut.x + dx, hut.y, hut.z + dz);
+            assert_eq!(
+                ring.iter().filter(|pos| **pos == cell).count(),
+                1,
+                "the ring visits {cell} once"
+            );
+        }
+        assert!(
+            !ring.contains(&hut),
+            "the hut block itself is not a wall block"
+        );
+        assert_eq!(
+            ring_pos(hut, BUILD_STEPS),
+            None,
+            "a complete ring has no next position"
+        );
+    }
+
+    #[test]
+    fn the_eighth_wall_block_raises_the_hut_one_level() {
+        let mut progress = 0;
+        let mut level = 1;
+        for step in 1..=BUILD_STEPS {
+            (progress, level) = build_step(progress, level);
+            assert_eq!(progress, step, "each wall block advances the ring");
+            if step < BUILD_STEPS {
+                assert_eq!(level, 1, "a half-built ring raises nothing");
+            }
+        }
+        assert_eq!(
+            (progress, level),
+            (BUILD_STEPS, 2),
+            "the eighth block raises the level"
+        );
+        // A finished ring stays finished: it does not wrap around and raise again.
+        assert_eq!(build_step(BUILD_STEPS, 2), (BUILD_STEPS, 2));
+        // The top level is the last one.
+        assert_eq!(
+            build_step(BUILD_STEPS - 1, MAX_BUILDING_LEVEL).1,
+            MAX_BUILDING_LEVEL
+        );
+    }
+
+    #[test]
+    fn job_info_reads_the_build_progress() {
+        assert_eq!(builder_status(0, 1), "0/8 built, level 1");
+        assert_eq!(builder_status(4, 1), "4/8 built, level 1");
+        assert_eq!(builder_status(8, 2), "8/8 built, level 2");
+        // A damaged saved value reads inside the ring's range.
+        assert_eq!(builder_status(9, 1), "8/8 built, level 1");
+    }
+
+    #[test]
+    fn a_builder_walks_to_a_far_hut_and_builds_a_near_one() {
+        let hut = Pos::new(210, 101, 0);
+        match builder_step([200.0, 101.0, 0.0], Some(hut), BUILDER_REACH) {
+            Some(Step::Walk(to)) => {
+                assert!(to[0] > 200.0 && to[0] <= 200.0 + BUILDER_STRIDE, "{to:?}");
+                assert!((to[1] - 101.0).abs() < f64::EPSILON);
+            }
+            other => panic!("expected a walk, got {other:?}"),
+        }
+        assert_eq!(
+            builder_step([208.5, 101.0, 0.5], Some(hut), BUILDER_REACH),
+            Some(Step::Build(hut)),
+            "a hut within reach is built"
+        );
+        assert_eq!(
+            builder_step([208.5, 101.0, 0.5], None, BUILDER_REACH),
+            None,
+            "a builder with no hut does nothing"
+        );
+    }
+
+    // --- slice 15: the pickup family ---------------------------------------------------------
+
+    fn dropped(id: &str, item: &str, delay: i32) -> Dropped {
+        Dropped {
+            id: id.to_owned(),
+            item: item.to_owned(),
+            delay,
+        }
+    }
+
+    #[test]
+    fn a_dropped_item_inside_the_colony_is_a_pickup_request() {
+        let mut colony = colony();
+        let round = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 0)]);
+        assert_eq!(round.opened, vec!["item-1".to_owned()]);
+        assert!(round.take.is_empty(), "the first round only requests it");
+        assert_eq!(colony.requests.len(), 1);
+        assert_eq!(colony.requests[0].need, Need::Pickup);
+        assert_eq!(colony.requests[0].item, "minecraft:iron_ingot");
+        assert_eq!(colony.requests[0].citizen, "item-1");
+        assert_eq!(
+            requests_line(&colony.requests),
+            "1 request: pickup minecraft:iron_ingot"
+        );
+    }
+
+    #[test]
+    fn the_courier_takes_a_pickup_only_after_its_pickup_delay() {
+        let mut colony = colony();
+        let _ = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 20)]);
+        let waiting = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 10)]);
+        assert!(
+            waiting.take.is_empty(),
+            "an item still in its pickup delay is not taken"
+        );
+        assert_eq!(colony.requests.len(), 1, "the request stays open");
+        let ready = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 0)]);
+        assert_eq!(ready.take, vec!["item-1".to_owned()]);
+        // The request clears only once the item is in the colony's chest: the caller settles it.
+        assert_eq!(colony.requests.len(), 1);
+    }
+
+    #[test]
+    fn a_pickup_whose_item_is_gone_is_settled() {
+        let mut colony = colony();
+        let _ = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 0)]);
+        let round = colony.courier_round(&[]);
+        assert_eq!(round.gone, vec!["item-1".to_owned()]);
+        assert!(colony.requests.is_empty());
+        assert_eq!(requests_line(&colony.requests), "requests: none");
+    }
+
+    #[test]
+    fn two_dropped_stacks_are_two_pickup_requests() {
+        let mut colony = colony();
+        let round = colony.courier_round(&[
+            dropped("item-1", "minecraft:iron_ingot", 0),
+            dropped("item-2", "minecraft:gold_ingot", 0),
+        ]);
+        assert_eq!(round.opened.len(), 2);
+        assert_eq!(
+            requests_line(&colony.requests),
+            "2 requests: pickup minecraft:iron_ingot; pickup minecraft:gold_ingot"
+        );
+    }
+
+    #[test]
+    fn a_cancelled_pickup_is_not_reopened_until_its_item_is_gone() {
+        let mut colony = colony();
+        let _ = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 0)]);
+        assert!(colony.dismiss("item-1"));
+        let again = colony.courier_round(&[dropped("item-1", "minecraft:iron_ingot", 0)]);
+        assert!(
+            again.opened.is_empty(),
+            "a cancelled pickup stays cancelled"
+        );
+        assert!(colony.requests.is_empty());
+        // Once the item is gone the cancellation is forgotten too.
+        let gone = colony.courier_round(&[]);
+        assert_eq!(gone.pruned, 1);
+        assert!(colony.dismissed.is_empty());
+    }
+
+    // --- slice 22: the crafting request -------------------------------------------------------
+
+    fn scythe_request() -> Request {
+        Request {
+            citizen: "c-2".to_owned(),
+            name: "Bo".to_owned(),
+            job: Job::Farmer,
+            need: Need::Crafting,
+            item: FARMER_TOOL.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_request_kind_round_trips_through_its_saved_spelling() {
+        for need in [Need::Tool, Need::Food, Need::Pickup, Need::Crafting] {
+            assert_eq!(Need::from_id(need.id()), Some(need), "{need:?}");
+        }
+        assert_eq!(Need::from_id("nonsense"), None);
+    }
+
+    #[test]
+    fn a_tool_with_a_carried_recipe_is_asked_for_as_a_crafting_request() {
+        assert_eq!(
+            tool_request_kind(FARMER_TOOL),
+            Need::Crafting,
+            "the port carries the scythe's recipe, so the colony can make it"
+        );
+        assert_eq!(
+            tool_request_kind(LUMBERJACK_TOOL),
+            Need::Tool,
+            "no carried recipe makes an axe: it can only come from outside"
+        );
+    }
+
+    #[test]
+    fn the_crafting_recipes_are_the_scythes_carried_recipe() {
+        let recipe = crafting_recipe(FARMER_TOOL).expect("the scythe is craftable on request");
+        assert_eq!(recipe.output, FARMER_TOOL);
+        assert_eq!(recipe.count, 1, "one craft is one scythe");
+        assert_eq!(
+            recipe.inputs,
+            &[(IRON_INGOT, 2), (STICK, 2)],
+            "data/minecolonies/recipe/scythe.json: 'I I' over ' S ' over ' S '"
+        );
+        assert_eq!(crafting_recipe(LUMBERJACK_TOOL), None);
+    }
+
+    #[test]
+    fn the_crafting_store_items_are_the_recipes_inputs_and_outputs() {
+        // The store read is the resolver's whole view of the chest: an ingredient it does not
+        // read is an ingredient the resolver can never see, and a product it does not read is
+        // one it would remake while the citizen waits for delivery.
+        let mut expected: Vec<&str> = Vec::new();
+        for recipe in CRAFTING_RECIPES {
+            for (id, _) in recipe.inputs {
+                if !expected.contains(id) {
+                    expected.push(*id);
+                }
+            }
+            if !expected.contains(&recipe.output) {
+                expected.push(recipe.output);
+            }
+        }
+        assert_eq!(CRAFTING_STORE_ITEMS, expected.as_slice());
+    }
+
+    #[test]
+    fn a_crafter_plans_the_requested_item_from_the_store() {
+        let request = scythe_request();
+        let full = [(IRON_INGOT, 2), (STICK, 2)];
+        assert_eq!(store_amount(&full, IRON_INGOT), 2);
+        assert_eq!(
+            store_amount(&full, FARMER_TOOL),
+            0,
+            "the store names no scythe"
+        );
+        let recipe =
+            crafting_plan(std::slice::from_ref(&request), &full).expect("the ingredients suffice");
+        assert_eq!(recipe.output, FARMER_TOOL);
+        assert_eq!(
+            crafting_plan(
+                std::slice::from_ref(&request),
+                &[(IRON_INGOT, 1), (STICK, 2)]
+            ),
+            None,
+            "one ingot short is no craft"
+        );
+        assert_eq!(
+            crafting_plan(
+                std::slice::from_ref(&request),
+                &[(IRON_INGOT, 2), (STICK, 1)]
+            ),
+            None,
+            "one stick short is no craft"
+        );
+        assert_eq!(
+            crafting_plan(
+                std::slice::from_ref(&request),
+                &[(IRON_INGOT, 2), (STICK, 2), (FARMER_TOOL, 1)]
+            ),
+            None,
+            "a scythe already in the store is delivered, not remade"
+        );
+        let mut tool = scythe_request();
+        tool.need = Need::Tool;
+        assert_eq!(
+            crafting_plan(&[tool], &full),
+            None,
+            "only a crafting request is the crafter's to resolve"
+        );
+    }
+
+    #[test]
+    fn the_crafting_request_reads_like_the_tool_request() {
+        assert_eq!(
+            requests_line(&[scythe_request()]),
+            "1 request: Bo needs minecolonies:scythe"
+        );
+        let mut colony = colony();
+        colony.request(scythe_request());
+        assert_eq!(
+            colony.open_request("c-2").map(|request| request.need),
+            Some(Need::Crafting)
+        );
+    }
+
+    #[test]
+    fn the_record_carries_a_crafting_request() {
+        let mut colony = colony();
+        colony.request(scythe_request());
+        let fields = colony_fields(&colony);
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    // --- slice 23: the delivery family --------------------------------------------------------
+
+    fn delivery_of(citizen: &str, name: &str, item: &str) -> Request {
+        Request {
+            citizen: citizen.to_owned(),
+            name: name.to_owned(),
+            job: Job::Farmer,
+            need: Need::Delivery,
+            item: item.to_owned(),
+        }
+    }
+
+    #[test]
+    fn the_deliveryman_is_a_job_with_a_couriers_hut_and_no_tool() {
+        assert_eq!(Job::Deliveryman.id(), "deliveryman");
+        // The jar's `com.minecolonies.job.deliveryman` is "Courier".
+        assert_eq!(Job::Deliveryman.label(), "Courier");
+        assert_eq!(
+            Job::Deliveryman.building(),
+            Some("minecolonies:blockhutdeliveryman"),
+            "the Courier's Hut is the courier's building"
+        );
+        assert_eq!(Job::Deliveryman.building_label(), Some("courier's hut"));
+        assert_eq!(Job::Deliveryman.delay(), Some(DELIVERYMAN_DELAY_TICKS));
+        assert_eq!(
+            Job::Deliveryman.tool(),
+            None,
+            "the courier carries items, it needs no trade tool"
+        );
+        assert_eq!(Job::Deliveryman.food(), Some(Food { item: FOOD }));
+        assert_eq!(Job::from_id("deliveryman"), Some(Job::Deliveryman));
+    }
+
+    #[test]
+    fn a_request_out_of_the_workers_store_reach_becomes_a_delivery() {
+        assert_eq!(
+            worker_request_kind(Job::Farmer, Need::Tool, true),
+            Need::Tool
+        );
+        assert_eq!(
+            worker_request_kind(Job::Farmer, Need::Crafting, true),
+            Need::Crafting
+        );
+        assert_eq!(
+            worker_request_kind(Job::Farmer, Need::Food, true),
+            Need::Food
+        );
+        assert_eq!(
+            worker_request_kind(Job::Farmer, Need::Crafting, false),
+            Need::Delivery,
+            "a worker that cannot reach its store needs a courier"
+        );
+        assert_eq!(
+            worker_request_kind(Job::Farmer, Need::Food, false),
+            Need::Delivery
+        );
+        assert_eq!(
+            worker_request_kind(Job::Farmer, Need::Tool, false),
+            Need::Delivery
+        );
+    }
+
+    #[test]
+    fn a_couriers_own_request_is_a_delivery_another_courier_carries() {
+        assert_eq!(
+            worker_request_kind(Job::Deliveryman, Need::Food, true),
+            Need::Delivery,
+            "a courier never serves its own hunger, even with its store in reach"
+        );
+        assert_eq!(
+            worker_request_kind(Job::Deliveryman, Need::Food, false),
+            Need::Delivery
+        );
+        assert_eq!(
+            worker_request_kind(Job::Deliveryman, Need::Tool, true),
+            Need::Delivery,
+            "any need of a courier is another courier's delivery"
+        );
+    }
+
+    #[test]
+    fn a_delivery_request_round_trips_through_its_saved_spelling() {
+        assert_eq!(Need::Delivery.id(), "delivery");
+        assert_eq!(Need::from_id("delivery"), Some(Need::Delivery));
+    }
+
+    #[test]
+    fn the_delivery_request_reads_like_the_other_citizen_requests() {
+        assert_eq!(
+            requests_line(&[delivery_of("c-2", "Bo", FARMER_TOOL)]),
+            "1 request: Bo needs minecolonies:scythe"
+        );
+    }
+
+    #[test]
+    fn the_deliveryman_walks_to_the_requester_and_hands_over_at_reach() {
+        let target = Pos::new(220, 101, 0);
+        match delivery_step([200.5, 101.0, 0.5], Some(target), DELIVERY_REACH) {
+            Some(Step::Walk(to)) => {
+                assert!(
+                    to[0] > 200.5,
+                    "the courier walks toward the requester: {to:?}"
+                );
+                assert!(
+                    (to[0] - 200.5).hypot(to[2] - 0.5) <= DELIVERY_STRIDE + f64::EPSILON,
+                    "one stride at most: {to:?}"
+                );
+            }
+            other => panic!("expected a walk, got {other:?}"),
+        }
+        assert_eq!(
+            delivery_step([219.5, 101.0, 0.5], Some(target), DELIVERY_REACH),
+            Some(Step::Deliver(target)),
+            "within reach the item is handed over"
+        );
+        assert_eq!(
+            delivery_step([200.5, 101.0, 0.5], None, DELIVERY_REACH),
+            None,
+            "a courier with no delivery waits"
+        );
+    }
+
+    #[test]
+    fn a_delivered_tool_is_held_and_a_delivered_meal_is_eaten() {
+        assert_eq!(
+            delivery_action(Job::Farmer, FARMER_TOOL),
+            DeliveryAction::Hand
+        );
+        assert_eq!(delivery_action(Job::Farmer, FOOD), DeliveryAction::Eat);
+        assert_eq!(delivery_action(Job::Lumberjack, FOOD), DeliveryAction::Eat);
+        assert_eq!(delivery_action(Job::Deliveryman, FOOD), DeliveryAction::Eat);
+        assert_eq!(
+            delivery_action(Job::Unemployed, FOOD),
+            DeliveryAction::Hand,
+            "an unemployed citizen has no food rule to eat by"
+        );
+    }
+
+    #[test]
+    fn the_deliveryman_delivers_the_first_request_that_is_not_its_own() {
+        let mut colony = colony();
+        colony.request(delivery_of("c-1", "Ada", FARMER_TOOL));
+        colony.request(delivery_of("c-2", "Bo", FOOD));
+        assert_eq!(
+            colony
+                .delivery_request("c-1")
+                .map(|request| request.citizen.as_str()),
+            Some("c-2"),
+            "the courier skips its own request"
+        );
+        assert_eq!(
+            colony
+                .delivery_request("c-2")
+                .map(|request| request.citizen.as_str()),
+            Some("c-1")
+        );
+        assert_eq!(
+            colony
+                .delivery_request("c-3")
+                .map(|request| request.citizen.as_str()),
+            Some("c-1"),
+            "record order"
+        );
+        colony.settle("c-1");
+        colony.settle("c-2");
+        assert_eq!(colony.delivery_request("c-3"), None);
+    }
+
+    #[test]
+    fn a_tool_request_is_not_a_delivery() {
+        let mut colony = colony();
+        colony.request(scythe_request());
+        assert_eq!(colony.delivery_request("c-1"), None);
+    }
+
+    #[test]
+    fn a_delivery_with_a_carried_recipe_is_still_crafted() {
+        let mut delivery = scythe_request();
+        delivery.need = Need::Delivery;
+        let full = [(IRON_INGOT, 2), (STICK, 2)];
+        assert_eq!(
+            crafting_plan(&[delivery], &full).map(|recipe| recipe.output),
+            Some(FARMER_TOOL),
+            "a delivery of a craftable item is made first, then carried"
+        );
+    }
+
+    #[test]
+    fn the_record_carries_a_delivery_request() {
+        let mut colony = colony();
+        colony.request(delivery_of("c-2", "Bo", FARMER_TOOL));
+        let fields = colony_fields(&colony);
+        assert_eq!(colony_from_fields(&fields), Ok(colony));
+    }
+
+    // --- slice 25: the Warehouse, the courier's second source --------------------------------
+
+    #[test]
+    fn the_warehouse_is_a_hut_with_no_job_of_its_own() {
+        assert_eq!(WAREHOUSE_HUT, "minecolonies:blockhutwarehouse");
+        assert!(
+            is_hut(WAREHOUSE_HUT),
+            "the Warehouse is a hut the port carries"
+        );
+        assert_eq!(hut_for("warehouse"), Some(WAREHOUSE_HUT));
+        assert_eq!(
+            job_of_building(WAREHOUSE_HUT),
+            None,
+            "no job is assigned to the Warehouse; its couriers use it"
+        );
+        assert_eq!(WAREHOUSE_SLOTS, 27, "three rows of nine");
+    }
+
+    #[test]
+    fn the_courier_takes_from_the_chest_first_then_the_warehouse() {
+        assert_eq!(
+            delivery_stores(true, true),
+            &[Store::Chest, Store::Warehouse][..],
+            "the chest is the workers' own store, so it is asked first"
+        );
+        assert_eq!(delivery_stores(true, false), &[Store::Chest][..]);
+        assert_eq!(
+            delivery_stores(false, true),
+            &[Store::Warehouse][..],
+            "the Warehouse serves when no chest stands"
+        );
+        assert!(
+            delivery_stores(false, false).is_empty(),
+            "a courier with nowhere to look carries nothing"
+        );
+    }
+
+    // --- slice 28: the Warehouse's own menu --------------------------------------------------
+
+    #[test]
+    fn the_warehouse_is_the_one_hut_with_a_menu() {
+        assert_eq!(WAREHOUSE_MENU_ID, "minecolonies:warehouse");
+        assert_eq!(
+            hut_menu(WAREHOUSE_HUT),
+            Some(WAREHOUSE_MENU_ID),
+            "the Warehouse opens its own storage window"
+        );
+        assert_eq!(
+            WAREHOUSE_MENU_SLOTS, WAREHOUSE_SLOTS,
+            "the menu shows every slot the racks hold"
+        );
+        for hut in HUTS.iter().copied().filter(|hut| *hut != WAREHOUSE_HUT) {
+            assert_eq!(hut_menu(hut), None, "{hut} opens no menu");
+        }
+    }
+
+    // --- slice 29: the cook serves the colony's hungry ----------------------------------------
+
+    #[test]
+    fn a_cook_serves_the_first_hungry_citizen() {
+        let mut colony = colony();
+        for _ in 0..MAX_SATURATION {
+            colony.spend_saturation("c-2");
+        }
+        assert!(colony.request(food_request()));
+        assert_eq!(
+            hungry_request(&colony.requests, &colony.citizens)
+                .map(|request| request.citizen.as_str()),
+            Some("c-2"),
+            "the hungry citizen's meal is the cook's next serving"
+        );
+    }
+
+    #[test]
+    fn a_cook_does_not_serve_a_citizen_that_is_not_hungry() {
+        let mut colony = colony();
+        assert!(
+            colony.request(food_request()),
+            "c-2 is full: the row is stale, the reconcile settles it"
+        );
+        colony.request(delivery_of("c-9", "Ghost", FOOD));
+        assert_eq!(
+            hungry_request(&colony.requests, &colony.citizens),
+            None,
+            "a fed citizen is not served twice, and an absent one is not on the roster"
+        );
+    }
+
+    #[test]
+    fn a_cook_serves_a_delivery_of_a_meal() {
+        let mut colony = colony();
+        for _ in 0..MAX_SATURATION {
+            colony.spend_saturation("c-2");
+        }
+        colony.request(delivery_of("c-2", "Bo", FOOD));
+        assert_eq!(
+            hungry_request(&colony.requests, &colony.citizens).map(|request| request.need),
+            Some(Need::Delivery),
+            "a meal out of the citizen's own store reach is still a meal"
+        );
+    }
+
+    #[test]
+    fn a_cook_does_not_serve_a_tool_request() {
+        let mut colony = colony();
+        colony.request(bo_request());
+        assert_eq!(
+            hungry_request(&colony.requests, &colony.citizens),
+            None,
+            "a cook hands out food, not tools"
+        );
+    }
+
+    // --- slice 30: the cook walks to the citizen it serves --------------------------------------
+
+    #[test]
+    fn the_cook_walks_to_the_citizen_it_serves_and_serves_at_reach() {
+        let target = Pos::new(220, 101, 0);
+        match cook_step([200.5, 101.0, 0.5], Some(target), COOK_REACH) {
+            Some(Step::Walk(to)) => {
+                assert!(to[0] > 200.5, "the cook walks toward the citizen: {to:?}");
+                assert!(
+                    (to[0] - 200.5).hypot(to[2] - 0.5) <= COOK_STRIDE + f64::EPSILON,
+                    "one stride at most: {to:?}"
+                );
+            }
+            other => panic!("expected a walk, got {other:?}"),
+        }
+        assert_eq!(
+            cook_step([219.5, 101.0, 0.5], Some(target), COOK_REACH),
+            Some(Step::Serve(target)),
+            "within reach the meal is served"
+        );
+        assert_eq!(
+            cook_step([200.5, 101.0, 0.5], None, COOK_REACH),
+            None,
+            "a cook with nobody hungry walks nowhere"
         );
     }
 }

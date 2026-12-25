@@ -5,6 +5,13 @@
     "minecolonies:blockhutfarmer",
     "minecolonies:blockhutlumberjack",
     "minecolonies:blockhutminer",
+    "minecolonies:blockhutguardtower",
+    "minecolonies:blockhutcook",
+    "minecolonies:blockhutsawmill",
+    "minecolonies:blockhutstonemason",
+    "minecolonies:blockhutdeliveryman",
+    "minecolonies:blockhutbuilder",
+    "minecolonies:blockhutwarehouse",
     "minecolonies:scythe"
   ],
   "title": "itemGroup.minecolonies"

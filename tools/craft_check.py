@@ -3,7 +3,7 @@
 
 Called by `tools/e2e.sh` with the open game's control socket. The harness's
 crafting table exposes the 3x3 grid as slots 100-108 (row-major) and the result
-as 200 (`ctl screen`). For each of the three carried recipes this:
+as 200 (`ctl screen`). For each carried recipe this:
 
 1. replaces the table (a fresh block entity, so a stale grid cannot leak in)
    and clears the inventory;
@@ -14,7 +14,7 @@ as 200 (`ctl screen`). For each of the three carried recipes this:
 6. asserts the grid is empty and the recipe's distinctive ingredient was
    consumed.
 
-Two deliberately wrong patterns must leave the result empty, so the check cannot
+Eight deliberately wrong patterns must leave the result empty, so the check cannot
 pass on a table that crafts whatever it is handed. Exits 1 on the first
 mismatch, printing the observed result.
 
@@ -42,14 +42,26 @@ TOWN_HALL = "minecolonies:blockhuttownhall"
 FARMER_HUT = "minecolonies:blockhutfarmer"
 LUMBERJACK_HUT = "minecolonies:blockhutlumberjack"
 MINER_HUT = "minecolonies:blockhutminer"
+GUARD_TOWER = "minecolonies:blockhutguardtower"
+COOK_HUT = "minecolonies:blockhutcook"
+SAWMILL_HUT = "minecolonies:blockhutsawmill"
+STONEMASON_HUT = "minecolonies:blockhutstonemason"
+BUILDER_HUT = "minecolonies:blockhutbuilder"
+WAREHOUSE_HUT = "minecolonies:blockhutwarehouse"
 SCYTHE = "minecolonies:scythe"
 PLANKS = "minecraft:oak_planks"
 TABLE = "minecraft:crafting_table"
+CHEST = "minecraft:chest"
 HOE = "minecraft:iron_hoe"
 INGOT = "minecraft:iron_ingot"
 STICK = "minecraft:stick"
 WOODEN_AXE = "minecraft:wooden_axe"
 WOODEN_PICKAXE = "minecraft:wooden_pickaxe"
+BOW = "minecraft:bow"
+APPLE = "minecraft:apple"
+DOOR = "minecraft:oak_door"
+STONE_BRICKS = "minecraft:stone_bricks"
+BOOTS = "minecraft:leather_boots"
 
 
 def main() -> int:
@@ -111,8 +123,17 @@ def main() -> int:
             pass
         wait(4)
         run("setblock", x, y, z, "minecraft:air")
-        run("setblock", x, y, z, "minecraft:crafting_table")
-        wait(2)
+        # A write in a chunk the player is not near is refused ("That position is not
+        # loaded"), and the menu then never opens: verify the table stands before using it.
+        for _ in range(3):
+            run("setblock", x, y, z, "minecraft:crafting_table")
+            wait(2)
+            if run("block", x, y, z).get("block") == "minecraft:crafting_table":
+                break
+        else:
+            raise SystemExit(
+                f"the crafting table did not stand at {x},{y},{z}: {run('block', x, y, z)}"
+            )
         run("command", f"tp @s {float(x) - 0.5} {y} {float(z) + 0.5}")
         wait(3)
         run("command", "clear @s")
@@ -174,7 +195,7 @@ def main() -> int:
             GRID["bl"], GRID["bm"], GRID["br"],
         )
 
-    # --- the five recipes the package carries --------------------------------
+    # --- the eleven recipes the package carries ------------------------------
     # `PPP/PCP/PPP`: planks around the crafting table.
     check(
         "town hall: 8 planks around a crafting table",
@@ -204,6 +225,63 @@ def main() -> int:
         [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (WOODEN_PICKAXE, every(GRID["mm"]))],
         MINER_HUT, 1, WOODEN_PICKAXE,
     )
+    # The guard tower: upstream's own `XTX/XBX/XXX` with a bow, and upstream's result count 2.
+    check(
+        "guard tower: planks around a crafting table and a bow",
+        [(PLANKS, 7), (TABLE, 1), (BOW, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (BOW, every(GRID["mm"]))],
+        GUARD_TOWER, 2, BOW,
+    )
+    # The dining hall: the same upstream layout with an apple, result 1.
+    check(
+        "dining hall: planks around a crafting table and an apple",
+        [(PLANKS, 7), (TABLE, 1), (APPLE, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (APPLE, every(GRID["mm"]))],
+        COOK_HUT, 1, APPLE,
+    )
+    # The sawmill: upstream's own `XTX/BBB/XXX` (three wooden axes under the scepter), result 1.
+    check(
+        "sawmill: planks around a crafting table over three wooden axes",
+        [(PLANKS, 5), (TABLE, 1), (WOODEN_AXE, 1), (WOODEN_AXE, 1), (WOODEN_AXE, 1)],
+        [
+            (PLANKS, every(GRID["tl"], GRID["tr"], GRID["bl"], GRID["bm"], GRID["br"])),
+            (TABLE, every(GRID["tm"])),
+            (WOODEN_AXE, every(GRID["ml"], GRID["mm"], GRID["mr"])),
+        ],
+        SAWMILL_HUT, 1, WOODEN_AXE,
+    )
+    # The stonemason: upstream's own `XTX/BBB/XXX` with three stone bricks under the scepter.
+    check(
+        "stonemason's hut: planks around a crafting table over three stone bricks",
+        [(PLANKS, 5), (TABLE, 1), (STONE_BRICKS, 3)],
+        [
+            (PLANKS, every(GRID["tl"], GRID["tr"], GRID["bl"], GRID["bm"], GRID["br"])),
+            (TABLE, every(GRID["tm"])),
+            (STONE_BRICKS, every(GRID["ml"], GRID["mm"], GRID["mr"])),
+        ],
+        STONEMASON_HUT, 1, STONE_BRICKS,
+    )
+    # The Courier's Hut: upstream's own `XTX/XBX/XXX` with leather boots under the scepter.
+    check(
+        "Courier's Hut: planks around a crafting table and leather boots",
+        [(PLANKS, 7), (TABLE, 1), (BOOTS, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (BOOTS, every(GRID["mm"]))],
+        "minecolonies:blockhutdeliveryman", 1, BOOTS,
+    )
+    # The Builder's Hut: upstream's own `XTX/XBX/XXX` with a wooden door under the scepter.
+    check(
+        "Builder's Hut: planks around a crafting table and a wooden door",
+        [(PLANKS, 7), (TABLE, 1), (DOOR, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (DOOR, every(GRID["mm"]))],
+        BUILDER_HUT, 1, DOOR,
+    )
+    # The Warehouse: upstream's own `XTX/XBX/XXX` with a chest under the scepter.
+    check(
+        "Warehouse: planks around a crafting table and a chest",
+        [(PLANKS, 7), (TABLE, 1), (CHEST, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (CHEST, every(GRID["mm"]))],
+        WAREHOUSE_HUT, 1, CHEST,
+    )
     # `I I`/` S `/` S `: two iron with a gap, the shaft below it. (The first shape, `II `/` S `/
     # ` S `, was exactly vanilla's iron hoe and crafted a hoe instead: the port moved an
     # ingredient, as the `constructionstick` class requires.)
@@ -226,6 +304,39 @@ def main() -> int:
         [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (STICK, every(GRID["mm"]))],
     )
     empty_control(
+        "guard tower with a stick where the bow goes",
+        [(PLANKS, 7), (TABLE, 1), (STICK, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (STICK, every(GRID["mm"]))],
+    )
+    empty_control(
+        "dining hall with a stick where the apple goes",
+        [(PLANKS, 7), (TABLE, 1), (STICK, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (STICK, every(GRID["mm"]))],
+    )
+    empty_control(
+        "sawmill with sticks where the axes go",
+        [(PLANKS, 5), (TABLE, 1), (STICK, 3)],
+        [
+            (PLANKS, every(GRID["tl"], GRID["tr"], GRID["bl"], GRID["bm"], GRID["br"])),
+            (TABLE, every(GRID["tm"])),
+            (STICK, every(GRID["ml"], GRID["mm"], GRID["mr"])),
+        ],
+    )
+    empty_control(
+        "stonemason's hut with sticks where the stone bricks go",
+        [(PLANKS, 5), (TABLE, 1), (STICK, 3)],
+        [
+            (PLANKS, every(GRID["tl"], GRID["tr"], GRID["bl"], GRID["bm"], GRID["br"])),
+            (TABLE, every(GRID["tm"])),
+            (STICK, every(GRID["ml"], GRID["mm"], GRID["mr"])),
+        ],
+    )
+    empty_control(
+        "Warehouse with a stick where the chest goes",
+        [(PLANKS, 7), (TABLE, 1), (STICK, 1)],
+        [(PLANKS, hut_ring()), (TABLE, every(GRID["tm"])), (STICK, every(GRID["mm"]))],
+    )
+    empty_control(
         "scythe with a stick where the iron goes",
         [(STICK, 3), (INGOT, 1)],
         [(STICK, every(GRID["tl"], GRID["tr"], GRID["mm"])), (INGOT, every(GRID["bm"]))],
@@ -235,8 +346,8 @@ def main() -> int:
         for line in failures:
             print(f"  FAIL {line}", file=sys.stderr)
         return 1
-    print("  five carried recipes craft their declared id and count, the grid empties,")
-    print("  each distinctive ingredient is consumed, and three wrong-ingredient controls craft nothing")
+    print("  eleven carried recipes craft their declared id and count, the grid empties,")
+    print("  each distinctive ingredient is consumed, and eight wrong-ingredient controls craft nothing")
     return 0
 
 

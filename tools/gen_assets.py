@@ -28,6 +28,23 @@ Palette (one named colour per family; every texture below is composed from these
     MINER_STONE       #6b6f77  the mine's stone face
     MINER_TIMBER      #4a3826  the mine's head-frame beams
     MINER_LAMP        #e3c05a  the mine's lamp
+    GUARD_TOWER_STONE #7d7f85  the guard tower's walls
+    GUARD_TOWER_BATTLEMENT #4e5056 its battlement band
+    COOK_TIMBER      #7a6a4a   the dining hall's walls
+    COOK_ROOF        #5b4633   its roof band
+    COOK_DOOR        #3e2c1b   its wide door
+    STONEMASON_TIMBER #8a765c the stonemason's hut walls
+    STONEMASON_ROOF  #4f4a42   its slate roof band
+    STONEMASON_DOOR  #35291a   its door
+    STONEMASON_CHISEL #d6dce2 the mason's chisel stripe
+    DELIVERYMAN_TIMBER #866a45 the Courier's Hut walls
+    DELIVERYMAN_ROOF #4a3a26   its roof band
+    DELIVERYMAN_DOOR #352716   its door
+    DELIVERYMAN_PARCEL #c8a26a the parcel stripe on its wall
+    BUILDER_TIMBER    #806247   the Builder's Hut walls
+    BUILDER_ROOF      #59422e  its roof band
+    BUILDER_DOOR      #392819  its door
+    BUILDER_BLUEPRINT #9fc4da  the blueprint stripe on its wall
     SCYTHE_BLADE      #c8d2da   the scythe's blade
     SCYTHE_HANDLE     #7a522e   the scythe's shaft
     CITIZEN_SKIN      #d9a47a   the citizen's skin
@@ -71,6 +88,31 @@ PALETTE = {
     "miner_stone": (0x6B, 0x6F, 0x77),
     "miner_timber": (0x4A, 0x38, 0x26),
     "miner_lamp": (0xE3, 0xC0, 0x5A),
+    "guard_tower_stone": (0x7D, 0x7F, 0x85),
+    "guard_tower_battlement": (0x4E, 0x50, 0x56),
+    "cook_timber": (0x7A, 0x6A, 0x4A),
+    "cook_roof": (0x5B, 0x46, 0x33),
+    "cook_door": (0x3E, 0x2C, 0x1B),
+    "sawmill_timber": (0x7C, 0x5F, 0x3B),
+    "sawmill_roof": (0x4E, 0x3A, 0x24),
+    "sawmill_door": (0x33, 0x25, 0x15),
+    "sawmill_blade": (0xB8, 0xC4, 0xCC),
+    "stonemason_timber": (0x8A, 0x76, 0x5C),
+    "stonemason_roof": (0x4F, 0x4A, 0x42),
+    "stonemason_door": (0x35, 0x29, 0x1A),
+    "stonemason_chisel": (0xD6, 0xDC, 0xE2),
+    "deliveryman_timber": (0x86, 0x6A, 0x45),
+    "deliveryman_roof": (0x4A, 0x3A, 0x26),
+    "deliveryman_door": (0x35, 0x27, 0x16),
+    "deliveryman_parcel": (0xC8, 0xA2, 0x6A),
+    "builder_timber": (0x80, 0x62, 0x47),
+    "builder_roof": (0x59, 0x42, 0x2E),
+    "builder_door": (0x39, 0x28, 0x19),
+    "builder_blueprint": (0x9F, 0xC4, 0xDA),
+    "warehouse_timber": (0x7B, 0x60, 0x3E),
+    "warehouse_roof": (0x3E, 0x33, 0x24),
+    "warehouse_door": (0x2E, 0x22, 0x12),
+    "warehouse_crate": (0xB4, 0x8E, 0x5A),
     "scythe_blade": (0xC8, 0xD2, 0xDA),
     "scythe_handle": (0x7A, 0x52, 0x2E),
     "citizen_skin": (0xD9, 0xA4, 0x7A),
@@ -174,6 +216,121 @@ def miner_texture() -> bytes:
     return png(16, 16, pixels)
 
 
+def guard_tower_texture() -> bytes:
+    """Stone walls, a battlement band across the top, a lit arrow slit."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("guard_tower_battlement")
+            elif 6 <= y < 10 and 7 <= x < 9:
+                colour = rgba("miner_lamp")
+            else:
+                colour = rgba("guard_tower_stone")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
+def cook_texture() -> bytes:
+    """Timber walls, a warm roof band across the top, a wide door: the dining hall."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("cook_roof")
+            elif 6 <= y < 16 and 5 <= x < 11:
+                colour = rgba("cook_door")
+            else:
+                colour = rgba("cook_timber")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
+def sawmill_texture() -> bytes:
+    """Timber walls, a dark roof band, a door, and the saw blade's pale stripe."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("sawmill_roof")
+            elif 6 <= y < 16 and 6 <= x < 10:
+                colour = rgba("sawmill_door")
+            elif 4 <= y < 12 and x == 12:
+                colour = rgba("sawmill_blade")
+            else:
+                colour = rgba("sawmill_timber")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
+def stonemason_texture() -> bytes:
+    """Timber walls, a slate roof band, a door, and the mason's pale chisel stripe."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("stonemason_roof")
+            elif 6 <= y < 16 and 5 <= x < 9:
+                colour = rgba("stonemason_door")
+            elif 4 <= y < 12 and x == 12:
+                colour = rgba("stonemason_chisel")
+            else:
+                colour = rgba("stonemason_timber")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
+def deliveryman_texture() -> bytes:
+    """Timber walls, a dark roof band, a door, and a pale parcel stripe: the Courier's Hut."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("deliveryman_roof")
+            elif 6 <= y < 16 and 6 <= x < 10:
+                colour = rgba("deliveryman_door")
+            elif 4 <= y < 12 and x == 12:
+                colour = rgba("deliveryman_parcel")
+            else:
+                colour = rgba("deliveryman_timber")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
+def builder_texture() -> bytes:
+    """Timber walls, a dark roof band, a door, and a blue blueprint stripe: the Builder's Hut."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("builder_roof")
+            elif 6 <= y < 16 and 6 <= x < 10:
+                colour = rgba("builder_door")
+            elif 4 <= y < 12 and x == 12:
+                colour = rgba("builder_blueprint")
+            else:
+                colour = rgba("builder_timber")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
+def warehouse_texture() -> bytes:
+    """Timber walls, a dark roof band, a wide door, and a stack of crates: the Warehouse."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            if y < 3:
+                colour = rgba("warehouse_roof")
+            elif 6 <= y < 16 and 6 <= x < 10:
+                colour = rgba("warehouse_door")
+            elif 3 <= y < 6 and 2 <= x < 7:
+                colour = rgba("warehouse_crate")
+            else:
+                colour = rgba("warehouse_timber")
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
 def scythe_texture() -> bytes:
     """A staff across the sprite with a blade along the top-left arc."""
     pixels = []
@@ -262,6 +419,13 @@ def files() -> dict[str, bytes]:
     out["assets/minecolonies/textures/block/blockhutfarmer.png"] = farmer_texture()
     out["assets/minecolonies/textures/block/blockhutlumberjack.png"] = lumberjack_texture()
     out["assets/minecolonies/textures/block/blockhutminer.png"] = miner_texture()
+    out["assets/minecolonies/textures/block/blockhutguardtower.png"] = guard_tower_texture()
+    out["assets/minecolonies/textures/block/blockhutcook.png"] = cook_texture()
+    out["assets/minecolonies/textures/block/blockhutsawmill.png"] = sawmill_texture()
+    out["assets/minecolonies/textures/block/blockhutstonemason.png"] = stonemason_texture()
+    out["assets/minecolonies/textures/block/blockhutdeliveryman.png"] = deliveryman_texture()
+    out["assets/minecolonies/textures/block/blockhutbuilder.png"] = builder_texture()
+    out["assets/minecolonies/textures/block/blockhutwarehouse.png"] = warehouse_texture()
     out["assets/minecolonies/textures/item/scythe.png"] = scythe_texture()
     out["assets/minecolonies/textures/entity/citizen.png"] = citizen_texture()
 
@@ -277,6 +441,27 @@ def files() -> dict[str, bytes]:
     out["assets/minecolonies/models/block/blockhutminer.json"] = defj(
         slab("minecolonies:block/blockhutminer")
     )
+    out["assets/minecolonies/models/block/blockhutguardtower.json"] = defj(
+        slab("minecolonies:block/blockhutguardtower")
+    )
+    out["assets/minecolonies/models/block/blockhutcook.json"] = defj(
+        slab("minecolonies:block/blockhutcook")
+    )
+    out["assets/minecolonies/models/block/blockhutsawmill.json"] = defj(
+        slab("minecolonies:block/blockhutsawmill")
+    )
+    out["assets/minecolonies/models/block/blockhutstonemason.json"] = defj(
+        slab("minecolonies:block/blockhutstonemason")
+    )
+    out["assets/minecolonies/models/block/blockhutdeliveryman.json"] = defj(
+        slab("minecolonies:block/blockhutdeliveryman")
+    )
+    out["assets/minecolonies/models/block/blockhutbuilder.json"] = defj(
+        slab("minecolonies:block/blockhutbuilder")
+    )
+    out["assets/minecolonies/models/block/blockhutwarehouse.json"] = defj(
+        slab("minecolonies:block/blockhutwarehouse")
+    )
     out["assets/minecolonies/models/item/blockhuttownhall.json"] = defj(
         {"parent": "minecolonies:block/blockhuttownhall"}
     )
@@ -288,6 +473,27 @@ def files() -> dict[str, bytes]:
     )
     out["assets/minecolonies/models/item/blockhutminer.json"] = defj(
         {"parent": "minecolonies:block/blockhutminer"}
+    )
+    out["assets/minecolonies/models/item/blockhutguardtower.json"] = defj(
+        {"parent": "minecolonies:block/blockhutguardtower"}
+    )
+    out["assets/minecolonies/models/item/blockhutcook.json"] = defj(
+        {"parent": "minecolonies:block/blockhutcook"}
+    )
+    out["assets/minecolonies/models/item/blockhutsawmill.json"] = defj(
+        {"parent": "minecolonies:block/blockhutsawmill"}
+    )
+    out["assets/minecolonies/models/item/blockhutstonemason.json"] = defj(
+        {"parent": "minecolonies:block/blockhutstonemason"}
+    )
+    out["assets/minecolonies/models/item/blockhutdeliveryman.json"] = defj(
+        {"parent": "minecolonies:block/blockhutdeliveryman"}
+    )
+    out["assets/minecolonies/models/item/blockhutbuilder.json"] = defj(
+        {"parent": "minecolonies:block/blockhutbuilder"}
+    )
+    out["assets/minecolonies/models/item/blockhutwarehouse.json"] = defj(
+        {"parent": "minecolonies:block/blockhutwarehouse"}
     )
     out["assets/minecolonies/models/item/scythe.json"] = defj(cross("minecolonies:item/scythe"))
 
@@ -303,6 +509,27 @@ def files() -> dict[str, bytes]:
     out["assets/minecolonies/blockstates/blockhutminer.json"] = defj(
         blockstate("minecolonies:block/blockhutminer")
     )
+    out["assets/minecolonies/blockstates/blockhutguardtower.json"] = defj(
+        blockstate("minecolonies:block/blockhutguardtower")
+    )
+    out["assets/minecolonies/blockstates/blockhutcook.json"] = defj(
+        blockstate("minecolonies:block/blockhutcook")
+    )
+    out["assets/minecolonies/blockstates/blockhutsawmill.json"] = defj(
+        blockstate("minecolonies:block/blockhutsawmill")
+    )
+    out["assets/minecolonies/blockstates/blockhutstonemason.json"] = defj(
+        blockstate("minecolonies:block/blockhutstonemason")
+    )
+    out["assets/minecolonies/blockstates/blockhutdeliveryman.json"] = defj(
+        blockstate("minecolonies:block/blockhutdeliveryman")
+    )
+    out["assets/minecolonies/blockstates/blockhutbuilder.json"] = defj(
+        blockstate("minecolonies:block/blockhutbuilder")
+    )
+    out["assets/minecolonies/blockstates/blockhutwarehouse.json"] = defj(
+        blockstate("minecolonies:block/blockhutwarehouse")
+    )
 
     out["assets/minecolonies/items/blockhuttownhall.json"] = defj(
         item_definition("minecolonies:item/blockhuttownhall")
@@ -316,6 +543,27 @@ def files() -> dict[str, bytes]:
     out["assets/minecolonies/items/blockhutminer.json"] = defj(
         item_definition("minecolonies:item/blockhutminer")
     )
+    out["assets/minecolonies/items/blockhutguardtower.json"] = defj(
+        item_definition("minecolonies:item/blockhutguardtower")
+    )
+    out["assets/minecolonies/items/blockhutcook.json"] = defj(
+        item_definition("minecolonies:item/blockhutcook")
+    )
+    out["assets/minecolonies/items/blockhutsawmill.json"] = defj(
+        item_definition("minecolonies:item/blockhutsawmill")
+    )
+    out["assets/minecolonies/items/blockhutstonemason.json"] = defj(
+        item_definition("minecolonies:item/blockhutstonemason")
+    )
+    out["assets/minecolonies/items/blockhutdeliveryman.json"] = defj(
+        item_definition("minecolonies:item/blockhutdeliveryman")
+    )
+    out["assets/minecolonies/items/blockhutbuilder.json"] = defj(
+        item_definition("minecolonies:item/blockhutbuilder")
+    )
+    out["assets/minecolonies/items/blockhutwarehouse.json"] = defj(
+        item_definition("minecolonies:item/blockhutwarehouse")
+    )
     out["assets/minecolonies/items/scythe.json"] = defj(item_definition("minecolonies:item/scythe"))
 
     # Our own words, our own file: the ids are the mod's, the names are written here.
@@ -325,6 +573,13 @@ def files() -> dict[str, bytes]:
             "block.minecolonies.blockhutfarmer": "Farmer's Hut",
             "block.minecolonies.blockhutlumberjack": "Forester's Hut",
             "block.minecolonies.blockhutminer": "Mine",
+            "block.minecolonies.blockhutguardtower": "Guard Tower",
+            "block.minecolonies.blockhutcook": "Dining Hall",
+            "block.minecolonies.blockhutsawmill": "Sawmill",
+            "block.minecolonies.blockhutstonemason": "Stonemason's Hut",
+            "block.minecolonies.blockhutdeliveryman": "Courier's Hut",
+            "block.minecolonies.blockhutbuilder": "Builder's Hut",
+            "block.minecolonies.blockhutwarehouse": "Warehouse",
             "item.minecolonies.scythe": "Scythe",
             "entity.minecolonies.citizen": "Citizen",
             "itemGroup.minecolonies": "MineColonies",

@@ -29,9 +29,21 @@ import gen_assets
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT
 MOD = "minecolonies"
-# Every hut block the package carries: the town hall and the three jobs' buildings. One list,
+# Every hut block the package carries: the town hall and the jobs' buildings. One list,
 # so a block declaration, its loot table and its tag entry are the same set by construction.
-HUTS = ("blockhuttownhall", "blockhutfarmer", "blockhutlumberjack", "blockhutminer")
+HUTS = (
+    "blockhuttownhall",
+    "blockhutfarmer",
+    "blockhutlumberjack",
+    "blockhutminer",
+    "blockhutguardtower",
+    "blockhutcook",
+    "blockhutsawmill",
+    "blockhutstonemason",
+    "blockhutdeliveryman",
+    "blockhutbuilder",
+    "blockhutwarehouse",
+)
 
 
 def block(
@@ -105,6 +117,14 @@ def data_files() -> dict[str, bytes]:
             ],
         }
     )
+    # The request GUI's menu types: blockless content menus whose container slots are the open
+    # requests, one row each (`src/support.rs` lays them out and answers a click). The colony's
+    # window lists them all; the citizen's own lists one citizen's (`RequestWindowCitizen`).
+    out[f"data/{MOD}/horizon/menu/requests.json"] = j({"slots": 27})
+    out[f"data/{MOD}/horizon/menu/citizen_requests.json"] = j({"slots": 27})
+    # The Warehouse's own window: its block's container names this menu (`src/support.rs`),
+    # and the menu shows the racks' slots, so a player and the courier reach the same store.
+    out[f"data/{MOD}/horizon/menu/warehouse.json"] = j({"slots": 27})
     for hut in HUTS:
         out[f"data/{MOD}/loot_table/blocks/{hut}.json"] = j(
             {
@@ -151,11 +171,23 @@ def data_files() -> dict[str, bytes]:
             "result": {"count": 1, "id": f"{MOD}:blockhutfarmer"},
         }
     )
-    # The two jobs' buildings, in upstream's own layout (`XTX/XBX/XXX`: planks, the scepter, the
+    # The jobs' buildings, in upstream's own layout (`XTX/XBX/XXX`: planks, the scepter, the
     # trade's tool) with the port's standing vanilla substitutions: the `structurize:sceptergold`
     # slot holds a crafting table, as the town hall's recipe already does, and the tool is
-    # upstream's own (`wooden_axe` for the forester, `wooden_pickaxe` for the mine).
-    for hut, tool in (("blockhutlumberjack", "minecraft:wooden_axe"), ("blockhutminer", "minecraft:wooden_pickaxe")):
+    # upstream's own (`wooden_axe` for the forester, `wooden_pickaxe` for the mine, a `bow` for the
+    # guard tower, whose result count is upstream's 2, an `apple` for the dining hall, leather
+    # boots for the Courier's Hut, a wooden door for the Builder's Hut (upstream's
+    # `#minecraft:wooden_doors`), a chest for the Warehouse). The guard's
+    # trade tool in game is a sword (its request), but the tower's recipe is upstream's bow.
+    for hut, tool, count in (
+        ("blockhutlumberjack", "minecraft:wooden_axe", 1),
+        ("blockhutminer", "minecraft:wooden_pickaxe", 1),
+        ("blockhutguardtower", "minecraft:bow", 2),
+        ("blockhutcook", "minecraft:apple", 1),
+        ("blockhutdeliveryman", "minecraft:leather_boots", 1),
+        ("blockhutbuilder", "minecraft:oak_door", 1),
+        ("blockhutwarehouse", "minecraft:chest", 1),
+    ):
         out[f"data/{MOD}/recipe/{hut}.json"] = j(
             {
                 "type": "minecraft:crafting_shaped",
@@ -166,9 +198,39 @@ def data_files() -> dict[str, bytes]:
                     "B": tool,
                 },
                 "pattern": ["PCP", "PBP", "PPP"],
-                "result": {"count": 1, "id": f"{MOD}:{hut}"},
+                "result": {"count": count, "id": f"{MOD}:{hut}"},
             }
         )
+    # The sawmill is upstream's `XTX/BBB/XXX` (three wooden axes under the scepter), the first
+    # crafter the game's tutorial builds; the scepter slot is the port's crafting table again.
+    out[f"data/{MOD}/recipe/blockhutsawmill.json"] = j(
+        {
+            "type": "minecraft:crafting_shaped",
+            "category": "misc",
+            "key": {
+                "P": "#minecraft:planks",
+                "C": "minecraft:crafting_table",
+                "B": "minecraft:wooden_axe",
+            },
+            "pattern": ["PCP", "BBB", "PPP"],
+            "result": {"count": 1, "id": f"{MOD}:blockhutsawmill"},
+        }
+    )
+    # The stonemason is the same family's second hut: upstream's `XTX/BBB/XXX` with three
+    # stone bricks under the scepter, result 1; the scepter slot is the port's crafting table.
+    out[f"data/{MOD}/recipe/blockhutstonemason.json"] = j(
+        {
+            "type": "minecraft:crafting_shaped",
+            "category": "misc",
+            "key": {
+                "P": "#minecraft:planks",
+                "C": "minecraft:crafting_table",
+                "B": "minecraft:stone_bricks",
+            },
+            "pattern": ["PCP", "BBB", "PPP"],
+            "result": {"count": 1, "id": f"{MOD}:blockhutstonemason"},
+        }
+    )
     # Upstream's scythe is not a crafting-table recipe at all (the jar carries none; the
     # builder's crafter recipes make the tools), so this shape is the port's own. Its first
     # version was `II `/` S `/` S ` — exactly vanilla's iron hoe, which shadowed it and made the
@@ -210,6 +272,19 @@ def check() -> int:
     generated = {p.relative_to(PACKAGE).as_posix() for p in (PACKAGE / "data").rglob("*") if p.is_file()}
     extra = generated - set(data_files())
     problems.extend(f"not generated by this script: {name}" for name in sorted(extra))
+    # Every carried hut is a complete asset set: a hut with a blockstate and a block
+    # model but no item definition renders as the missing model in the inventory and
+    # the creative tab, so the quartet is checked here, against the tree itself.
+    for hut in HUTS:
+        for name in (
+            f"assets/{MOD}/blockstates/{hut}.json",
+            f"assets/{MOD}/models/block/{hut}.json",
+            f"assets/{MOD}/models/item/{hut}.json",
+            f"assets/{MOD}/items/{hut}.json",
+            f"assets/{MOD}/textures/block/{hut}.png",
+        ):
+            if not (PACKAGE / name).is_file():
+                problems.append(f"hut asset missing: {name}")
     if problems:
         for problem in problems:
             print(problem, file=sys.stderr)

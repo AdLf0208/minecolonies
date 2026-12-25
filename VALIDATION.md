@@ -1,9 +1,200 @@
-# VALIDATION — MineColonies slices 1, 2, 3, 4 and 5
+# VALIDATION — MineColonies slices 1–12
 
-Validated on Linux with Rust 1.97/1.99 against **Horizon
-`0a875da91dbb0fdcb7ba8c42c11341aa229af51a`** (Nightly 2026-11-20) and horizon-mixins
-`e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, through `ports/tools/build-slot.sh`
-(`CARGO_INCREMENTAL=0`, no bare `cargo`, no `--target-dir`).
+Validated on Linux with Rust 1.99 against **Horizon
+`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`** + horizon-mixins
+`e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, hosted (GitHub Actions,
+`test/github-actions-minecolonies`); older sections below record their own pins.
+
+## 0.2.20 — slice 19, the raid (2026-12-20)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50619553874** | ladder failure: `143 passed; 8 failed` — exactly the slice's new expectations (seven raid tests + the record's stable field set); e2e skipped by `needs: ladder` |
+| not counted | 50617591802 | `cargo fmt --check` only |
+| not counted | 50618836081 | compile error: `entity_by_uuid` is a `ServerHost` method, not a `Host` one |
+| not counted | 50620859288 | ladder and package green, e2e failure at X: the guard was put beside the chest only after the raid started |
+| not counted | 50623095959 | ladder and package green, e2e failure at X: the guard starved away from its store and stopped fighting |
+| not counted | 50626349513 | ladder and package green, e2e failure at P (scythe): the immature wheat grew a stage by random tick |
+| not counted | 50627912440 | ladder and package green, e2e failure at X: the next wave counted through the corpses' death animation |
+| tests | **50630304918** | **151 passed**, 0 failed (`unit.log`) |
+| lints | 50630304918 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50630304918 | exit 0 (`fmt.log`) |
+| package, twice | 50630304918 | `BUILD_CMP=identical`, **124,025 B**, sha256 `de6fc7143f2aef734a7b5d1c086a0612573465491d0a28b7c091fa2a351039ad` (`package-manifest.txt`) |
+| registry check | 50630304918 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50630304918 | `FITS_EXIT=0`, `7ec3f5b made for` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50630304918 | **PASS**, `EXIT:0`, phases A–W, X, N (`e2e-human.log`) |
+| inverted SELFTEST | 50630304918 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest-1.log`) |
+| shots | 50630304918 | `SHOT_GATE=PASS frames=1`, read-open, sha256 `4bf3324f0c39e280b7cb6dcbef94e3995c8e3e3cfd83c5f109f99b2d072d4e9b`, PNG deleted, manifest kept |
+
+## 0.2.19 — slice 18, the builder and the hut's build model (2026-12-20)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50607206696** | ladder failure: `139 passed; 4 failed` — exactly the four new runtime tests; e2e skipped by `needs: ladder` |
+| not counted | 50609039519 | `cargo fmt --check` only (the import order and one wrapped call) |
+| not counted | 50609922086 | compile errors: `!level.set_block(...)` answers `Result<bool, LevelWriteError>`; `upgraded_level(HutMarker)` after the marker refactor |
+| tests | **50610378240** | **144 passed**, 0 failed (`unit.log`) |
+| lints | 50610378240 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50610378240 | exit 0 (`fmt.log`) |
+| package, twice | 50610378240 | `BUILD_CMP=identical`, **120,054 B**, sha256 `ca149d245a7aa2d122a562af5383372790c58145a843a14c3947a2ddcf2717bd` (`package-manifest.txt`) |
+| registry check | 50610378240 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50610378240 | `FITS_EXIT=0`, `7ec3f5b made for` (`package-fits.log`) |
+| in game | 50610378240 | **PASS**, `EXIT:0`, phases A–W, N (`e2e-human.log`) |
+| inverted SELFTEST | 50610378240 | `EXIT:1` at `(selftest: must fail) the hut must still read 0/8 built, level 1 although the builder worked` (`e2e-selftest-1.log`) |
+| shots | 50610378240 | `SHOT_GATE=PASS frames=1`, read-open, sha256 `260bb0162b595c83068628028fb55fb8c1fb122f3e22848dfddc3aeb10eb8a91`, PNG deleted, manifest kept |
+
+## 0.2.17 — slice 15, colony size growth from buildings (2026-12-20)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50575072539** | ladder failure: `127 passed; 6 failed` — exactly the six new runtime tests; e2e skipped by `needs: ladder` |
+| not counted | 50576680713 | `cargo fmt --check` only (the import order) |
+| not counted | 50577796408 | e2e failure at V: the far platform's `fill` was refused (the chunks were not loaded) |
+| not counted | 50579451312 | e2e failure at V: the platform stood but the block read at 320 blocks returned air (a `ctl block` read follows the player's streamed chunks) |
+| not counted | 50582328351 | e2e failure at N: after the far hut left the player 320 blocks behind, the crafting table's `setblock` was refused and no menu opened |
+| tests | **50584046188** | **133 passed**, 0 failed (`unit.log`) |
+| lints | 50584046188 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50584046188 | exit 0 (`fmt.log`) |
+| package, twice | 50584046188 | `BUILD_CMP=identical`, **113,104 B**, sha256 `6fdcb976278e7a68ea570b243766c1c5371b7cfd0be836c595ed5920447b7bfc` (`package-manifest.txt`) |
+| registry check | 50584046188 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50584046188 | `FITS_EXIT=0`, `7ec3f5b made for` (`package-fits.log`) |
+| in game | 50584046188 | **PASS**, `EXIT:0`, phases A–V, N (`e2e-human.log`) |
+| inverted SELFTEST | 50584046188 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest.log`) |
+| shots | 50584046188 | `SHOT_GATE=PASS frames=1`, read-open, sha256 `f0a256e189be53ab92e26dec5cbd54bb9e5ce350338dbdcb243a4b338db22670`, PNG deleted, manifest kept |
+
+## 0.2.16 — slice 14, the stonemason's remaining jar recipes (2026-12-20)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50566790040** | ladder failure: `125 passed; 2 failed` — exactly the new runtime and support tests; e2e skipped by `needs: ladder` |
+| not counted | 50567762482 | `cargo fmt --check` only (the import block's order) |
+| not counted | 50569865241 | ladder failure: `126 passed; 1 failed` — `each_crafter_swaps_its_own_items` pinned the old four-item `take` vector |
+| tests | **50571089026** | **127 passed**, 0 failed (`unit.log`) |
+| lints | 50571089026 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50571089026 | exit 0 (`fmt.log`) |
+| package, twice | 50571089026 | `BUILD_CMP=identical`, **111,062 B**, sha256 `53d3dfa1bab620779237e7c2fb2134fe59b775eb8ab2b849d71daf11c854bfe4` (`package-manifest.txt`) |
+| registry check | 50571089026 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50571089026 | `FITS_EXIT=0`, `7ec3f5b made for` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50571089026 | **PASS**, `EXIT:0`, phases A–T3, U, N (`e2e-human.log`) |
+| inverted SELFTEST | 50571089026 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest.log`) |
+| shots | 50571089026 | `SHOT_GATE=PASS frames=1`, read-open, sha256 `7ded197490d841448edc918a48092d82eb5f9b76aad9ae5526973daa1df65303`, PNG deleted, manifest kept |
+
+## 0.2.14 — slice 12, the stonemason's multi-count recipe (2026-12-19)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50529164352** | ladder failure: `115 passed; 1 failed` — exactly `the_stonemasons_end_stone_recipe_counts_both_sides`; e2e skipped by `needs: ladder` |
+| not counted | 50501966213 | cancelled by the next push |
+| not counted | 50503269316 | `cargo fmt --check` only |
+| not counted | 50529957806 | `cargo fmt --check` only |
+| not counted | 50530406296 | compile error: `CraftPlan` had no `Debug`/`PartialEq` |
+| not counted | 50530900408 | clippy `-D warnings`: two test-only imports unused in the lib target |
+| tests | **50531357585** | **117 passed**, 0 failed (`unit.log`) |
+| lints | 50531357585 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50531357585 | exit 0 (`fmt.log`) |
+| package, twice | 50531357585 | `BUILD_CMP=identical`, **108,087 B**, sha256 `9aff46eaa5a01952d1ae64dd39d6c9da480094b00bafbcf90dc00212a1555b13` (`package-manifest.txt`) |
+| registry check | 50531357585 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50531357585 | `FITS_EXIT=0`, `7ec3f5b made for` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50531357585 | **PASS**, `EXIT:0`, phases A–T2 (`e2e-human.log`) |
+| inverted SELFTEST | 50531357585 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest.log`) |
+| shots | 50531357585 | `SHOT_GATE=PASS frames=1`, read-open, sha256 `189ab8112bedc4dcd1c988782226176b67ee78b1956ab4fd72b70f911754d64f`, PNG deleted, manifest kept |
+
+## 0.2.13 — slice 11, the stonemason (2026-12-19)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50487101019** | ladder failure: `113 passed; 2 failed` — exactly the new pair rule and the shared crafter queue; e2e skipped by `needs: ladder` |
+| not counted | 50485376806 | `cargo fmt --check` only |
+| not counted | 50487932256 | ladder success, e2e failure at R1 (`ctl place of minecolonies:blockhutcook … failed`, a lost click with the item in hand); the harness now verifies a placement and retries |
+| not counted | 50492730943 | ladder success, e2e failure at T1's crafted-counter assertion (the counter was read after the mason had already crafted); the harness now reads it from `colony info` before the assignment |
+| tests | **50495328363** | **115 passed**, 0 failed (`unit.log`) |
+| lints | 50495328363 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50495328363 | exit 0 (`fmt.log`) |
+| package, twice | 50495328363 | `BUILD_CMP=identical`, **106,052 B**, sha256 `c508f6853ae37571d5916d4ac867c850e1148e2f7b43d38b42ed5a1a748bbbc6` (`package-manifest.txt`) |
+| registry check | 50495328363 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50495328363 | `FITS_EXIT=0` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50495328363 | **PASS**, `EXIT:0`, phases A–T (`e2e-human.log`) |
+| inverted SELFTEST | 50495328363 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest.log`) |
+
+The delivered run 50495328363 was push-triggered: dispatch admission refused while the GitHub circuit
+was open (`circuit-open: queue-stalled run 50489360179`).
+
+## 0.2.12 — slice 10, the sawmill (2026-12-19)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50477994755** | ladder failure: `98 passed; 15 failed` — every failure a new expectation; e2e skipped by `needs: ladder` |
+| not counted | 50471368650 | compile error `E0015` (`unimplemented!` in a `const fn`) |
+| not counted | 50472601348 | `cargo fmt --check` only |
+| not counted | 50472973278 | compile error (`info_of` argument count, unused import) |
+| not counted | 50479619013 | green attempt: `112 passed; 1 failed` — the support round trip caught the decoder's missing `Crafted` key |
+| tests | **50480562567** | **113 passed**, 0 failed (`unit.log`) |
+| lints | 50480562567 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50480562567 | exit 0 (`fmt.log`) |
+| package, twice | 50480562567 | `BUILD_CMP=identical`, **102,018 B**, sha256 `206ab55cfdebc167ccf5e54fba65bc5bd67bbf890d71af882f274a08e0800735` (`package-manifest.txt`) |
+| registry check | 50480562567 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50480562567 | `FITS_EXIT=0` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50480562567 | **PASS**, `EXIT:0`, phases A–S (`e2e-human.log`) |
+| inverted SELFTEST | 50480562567 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest.log`) |
+
+The delivered run was push-triggered: dispatch admission refused while the GitHub circuit was open
+(`circuit-open: queue-stalled run 50476340120`). 50480562567 is the run whose package was deployed
+(`package-deployed.txt`).
+
+## 0.2.11 — slice 9, the cook (2026-12-19)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50456842922** (groundbox) | ladder failure: `96 passed; 11 failed` — exactly the slice's new expectations; e2e skipped by `needs: ladder` |
+| tests | **50467026418** | **107 passed**, 0 failed (`unit.log`) |
+| lints | 50467026418 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50467026418 | exit 0 (`fmt.log`) |
+| package, twice | 50467026418 | `BUILD_CMP=identical`, **97,129 B**, sha256 `fb8a24249ab4bb7448a5ecc96a6ee02e998aebfff615c10d9bf064a858bd99a0` (`package-manifest.txt`) |
+| registry check | 50467026418 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50467026418 | `FITS_EXIT=0` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50467026418 | **PASS**, `EXIT:0`, phases A–R (`e2e-human.log`) |
+| inverted SELFTEST | 50467026418 | `EXIT:1` at `(selftest, must fail) Ada must read 'holding nothing' although it holds minecolonies:scythe` (`e2e-selftest.log`) |
+
+The first green (50459757117) was superseded: `gh-slice.sh prepare` does not copy `README.md`, so its
+package packed the author repo's README and `verify-sdk-package` refused it. The README was committed
+to the test branch and the run repeated, as 0.2.8 did.
+
+## 0.2.10 — slice 8, the guard (2026-12-19)
+
+| Check | Run | Result |
+|---|---|---|
+| rules first (red) | **50445210399** (groundbox) | ladder failure: `86 passed; 16 failed` — exactly the slice's new expectations; e2e skipped by `needs: ladder` |
+| tests | **50450772432** | **102 passed**, 0 failed (`unit.log`) |
+| lints | 50450772432 | clippy exit 0, **0 warnings** (`clippy.log`) |
+| format | 50450772432 | exit 0 (`fmt.log`) |
+| package, twice | 50450772432 | `BUILD_CMP=identical`, **92,918 B**, sha256 `460b99539904a9ce7dac6ec2e58ec197dcc3c5f02e3c952c9b0486e5e0053831` (`package-manifest.txt`) |
+| registry check | 50450772432 | `CHECK_EXIT=0` (`package-check.log`) |
+| fits the pin | 50450772432 | `FITS_EXIT=0` (`package-fits.log`) |
+| gate | `python3 ports/tools/verify-sdk-package.py minecolonies` | **1/1 package(s) verified** |
+| in game | 50450772432 | **PASS**, `EXIT:0`, phases A–Q (`e2e-human.log`) |
+| fail-capability (the guard) | 50450772432 | **FAIL** `selftest: the guard killed the mob, so the guard worked`, `EXIT:1`, at `(selftest: must fail) the hostile mob must still stand although the guard holds its sword` (`e2e-selftest.log`) |
+| log gate | `python3 ports/tools/check-e2e-logs.py minecolonies --strict` | see the slice report |
+| coverage | `python3 ports/tools/check-coverage.py minecolonies` | see the slice report |
+
+The new in-game assertions, from `e2e-human.log`:
+
+```
+== Q: the guard tower is its building, the sword its tool, and the guard kills a hostile mob ==
+  without its tower: A guard needs guard tower in the colony: place minecolonies:blockhutguardtower.
+  Dee: job Guard, …, 0 mobs killed, saturation 60/60, guard tower present, holding nothing.
+  1 request: Dee needs minecraft:iron_sword
+  without a sword the mob is untouched and Dee's request is open
+  Dee: job Guard, …, 0 mobs killed, …, guard tower present, holding minecraft:iron_sword.
+  the sword left the chest for Dee's hand and the request cleared
+  Dee: job Guard, …, 1 mobs killed, saturation 50/60, guard tower present, holding minecraft:iron_sword.
+  the guard killed the hostile mob: job info reads 1 mobs killed
+```
 
 ## 0.2.7 — slice 5, the food request (2026-11-22)
 
