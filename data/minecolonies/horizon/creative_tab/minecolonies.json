@@ -12,7 +12,8 @@
     "minecolonies:blockhutdeliveryman",
     "minecolonies:blockhutbuilder",
     "minecolonies:blockhutwarehouse",
-    "minecolonies:scythe"
+    "minecolonies:scythe",
+    "minecolonies:builder_hammer"
   ],
   "title": "itemGroup.minecolonies"
 }

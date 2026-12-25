@@ -182,6 +182,9 @@ pub const GUARD_TOOL: &str = "minecraft:iron_sword";
 /// tool class; the port's farmer harvests with its own scythe, which is the item's first
 /// behaviour.
 pub const FARMER_TOOL: &str = "minecolonies:scythe";
+/// The builder's own stone-tier hammer (`BuildingBuilder` asks for an axe/hammer at the tool
+/// level its hut has unlocked). Regenerated here, never copied from the jar's ARR art.
+pub const BUILDER_HAMMER: &str = "minecolonies:builder_hammer";
 /// The blade of the scythe's carried recipe (`data/minecolonies/recipe/scythe.json`: `I`).
 pub const IRON_INGOT: &str = "minecraft:iron_ingot";
 /// The shaft of the scythe's carried recipe (the same file: `S`).
@@ -606,6 +609,50 @@ pub fn founding_refusal(
     })
 }
 
+/// The tool tier a worker may use, unlocked by its own building's level
+/// (`com.minecolonies.coremod.info.builder.1`, *Restrictions*: lvl 0 Wood/Gold, lvl 1 Stone,
+/// lvl 2 Iron, lvl 3 Diamond, lvl 4-5 Enchanted).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ToolTier {
+    /// Hut level 0: wood or gold tools.
+    Wood,
+    /// Hut level 1: stone tools — the port's own builder hammer at this tier.
+    Stone,
+    /// Hut level 2: iron tools.
+    Iron,
+    /// Hut level 3: diamond tools.
+    Diamond,
+    /// Hut levels 4 and 5: enchanted tools (carried here as netherite, no enchantments).
+    Enchanted,
+}
+
+impl ToolTier {
+    /// The tier unlocked by `hut_level`, clamped to the five upstream levels.
+    #[must_use]
+    pub const fn from_hut_level(hut_level: i32) -> Self {
+        match hut_level {
+            ..=0 => Self::Wood,
+            1 => Self::Stone,
+            2 => Self::Iron,
+            3 => Self::Diamond,
+            _ => Self::Enchanted,
+        }
+    }
+
+    /// The builder's tool at this tier: the port carries its own hammer for the stone tier and
+    /// names the vanilla axe of the corresponding material at the other tiers.
+    #[must_use]
+    pub const fn builder_item(self) -> &'static str {
+        match self {
+            Self::Wood => "minecraft:wooden_axe",
+            Self::Stone => BUILDER_HAMMER,
+            Self::Iron => "minecraft:iron_axe",
+            Self::Diamond => "minecraft:diamond_axe",
+            Self::Enchanted => "minecraft:netherite_axe",
+        }
+    }
+}
+
 /// A job a citizen can hold. Slice 1 implemented the farmer; slice 2 adds the two jobs the
 /// gap list named next — a lumberjack that fells whole trees and a miner that sinks a shaft;
 /// slice 8 adds the guard, the first job whose target is an entity; slice 9 the cook; slice 10
@@ -734,14 +781,17 @@ impl Job {
         }
     }
 
-    /// The tool the job's rule needs before it runs, or `None` for a citizen that holds no job.
+    /// The tool the job asks for when its own building stands at `hut_level`, or `None` for a
+    /// citizen that holds no job.
     ///
     /// Upstream's request system asks for a tool *class* with a minimum level
     /// (`com.minecolonies.coremod.request.tool.pretype` / `.preminlevel`,
     /// `StandardRequests$ToolRequest`); a colony that carries one tier asks for one item, so the
-    /// request names the item the readout prints.
+    /// request names the item the readout prints. Only the builder's tool is tier-gated by its
+    /// hut level (`com.minecolonies.coremod.info.builder.1`); the other working jobs carry one
+    /// iron-tier tool (or the scythe for the farmer).
     #[must_use]
-    pub const fn tool(self) -> Option<Tool> {
+    pub const fn tool_at(self, hut_level: i32) -> Option<Tool> {
         match self {
             Self::Unemployed => None,
             Self::Farmer => Some(Tool {
@@ -760,9 +810,11 @@ impl Job {
                 job: Self::Guard,
                 item: GUARD_TOOL,
             }),
-            Self::Cook | Self::Sawmill | Self::Stonemason | Self::Builder | Self::Deliveryman => {
-                None
-            }
+            Self::Builder => Some(Tool {
+                job: Self::Builder,
+                item: ToolTier::from_hut_level(hut_level).builder_item(),
+            }),
+            Self::Cook | Self::Sawmill | Self::Stonemason | Self::Deliveryman => None,
         }
     }
 
@@ -1127,11 +1179,13 @@ impl CourierRound {
     }
 }
 
-/// Whether `job`'s rule cannot run with `held` in the citizen's hand (`None` for an empty hand).
-/// A citizen without a job asks for nothing, so it is never missing a tool.
+/// Whether `job`'s rule cannot run with `held` in the citizen's hand (`None` for an empty hand),
+/// when its building stands at `hut_level`. A citizen without a job asks for nothing, so it is
+/// never missing a tool.
 #[must_use]
-pub fn tool_missing(job: Job, held: Option<&str>) -> bool {
-    job.tool().is_some_and(|tool| held != Some(tool.item))
+pub fn tool_missing_at(job: Job, held: Option<&str>, hut_level: i32) -> bool {
+    job.tool_at(hut_level)
+        .is_some_and(|tool| held != Some(tool.item))
 }
 
 /// Whether the citizen is too hungry to work: saturation zero (`CitizenAI.shouldEat` /
@@ -1286,12 +1340,12 @@ pub fn stonemason_recipe(held: &[(&str, u32)]) -> Option<&'static StoneRecipe> {
     })
 }
 
-/// How `/minecolonies job info` reports the citizen's hand: "holding minecraft:iron_axe",
-/// "holding nothing", or the honest "holding X, not Y" for something that is not the job's tool.
-/// An unemployed citizen has no trade tool to read.
+/// How `/minecolonies job info` reports the citizen's hand when its building is at `hut_level`:
+/// "holding minecraft:iron_axe", "holding nothing", or the honest "holding X, not Y" for
+/// something that is not the job's tool. An unemployed citizen has no trade tool to read.
 #[must_use]
-pub fn hand_status(job: Job, held: Option<&str>) -> String {
-    let Some(tool) = job.tool() else {
+pub fn hand_status_at(job: Job, held: Option<&str>, hut_level: i32) -> String {
+    let Some(tool) = job.tool_at(hut_level) else {
         return "no tool".to_owned();
     };
     match held {
@@ -3825,14 +3879,14 @@ mod tests {
             (Job::Miner, MINER_TOOL),
             (Job::Guard, GUARD_TOOL),
         ] {
-            let tool = job.tool().expect("a working job needs its tool");
+            let tool = job.tool_at(1).expect("a working job needs its tool");
             assert_eq!(tool.job, job, "the tool names the job that asks for it");
             assert_eq!(tool.item, item);
             assert!(!tool.item.is_empty());
         }
-        assert_eq!(Job::Unemployed.tool(), None);
+        assert_eq!(Job::Unemployed.tool_at(1), None);
         assert_eq!(
-            Job::Lumberjack.tool(),
+            Job::Lumberjack.tool_at(1),
             Some(Tool {
                 job: Job::Lumberjack,
                 item: "minecraft:iron_axe",
@@ -3842,16 +3896,87 @@ mod tests {
     }
 
     #[test]
+    fn the_builder_requests_its_own_hammer_at_hut_level_one() {
+        assert_eq!(
+            Job::Builder.tool_at(1),
+            Some(Tool {
+                job: Job::Builder,
+                item: BUILDER_HAMMER,
+            }),
+            "a builder whose hut is at level 1 asks for its stone-tier hammer"
+        );
+        assert_eq!(
+            tool_request_kind(BUILDER_HAMMER),
+            Need::Tool,
+            "the hammer has no carried recipe, so its request is a plain tool request"
+        );
+    }
+
+    #[test]
+    fn the_builder_tool_tier_follows_its_hut_level() {
+        for (level, tier, item) in [
+            (0, ToolTier::Wood, "minecraft:wooden_axe"),
+            (1, ToolTier::Stone, BUILDER_HAMMER),
+            (2, ToolTier::Iron, "minecraft:iron_axe"),
+            (3, ToolTier::Diamond, "minecraft:diamond_axe"),
+            (4, ToolTier::Enchanted, "minecraft:netherite_axe"),
+            (5, ToolTier::Enchanted, "minecraft:netherite_axe"),
+        ] {
+            assert_eq!(ToolTier::from_hut_level(level), tier, "level {level}");
+            assert_eq!(
+                Job::Builder.tool_at(level),
+                Some(Tool {
+                    job: Job::Builder,
+                    item,
+                }),
+                "the level-{level} builder asks for its {tier:?} tool"
+            );
+            assert!(
+                tool_missing_at(Job::Builder, None, level),
+                "an empty hand is not a level-{level} tool"
+            );
+            assert!(
+                !tool_missing_at(Job::Builder, Some(item), level),
+                "holding {item} satisfies the level-{level} tier"
+            );
+            assert_eq!(
+                hand_status_at(Job::Builder, Some(item), level),
+                format!("holding {item}"),
+                "level {level}"
+            );
+        }
+        assert!(
+            tool_missing_at(Job::Builder, Some(BUILDER_HAMMER), 2),
+            "a level-1 hammer does not satisfy the iron tier"
+        );
+        assert_eq!(
+            hand_status_at(Job::Builder, Some(BUILDER_HAMMER), 2),
+            "holding minecolonies:builder_hammer, not minecraft:iron_axe"
+        );
+        assert_eq!(
+            ToolTier::from_hut_level(-1),
+            ToolTier::Wood,
+            "a missing hut unlocks only the wood tier"
+        );
+        // A tool tier never changes another job's single carried tool.
+        assert_eq!(Job::Lumberjack.tool_at(4), Job::Lumberjack.tool_at(1));
+    }
+
+    #[test]
     fn a_job_without_its_tool_does_not_work() {
         assert!(
-            tool_missing(Job::Lumberjack, None),
+            tool_missing_at(Job::Lumberjack, None, 1),
             "an empty hand is not an axe"
         );
-        assert!(tool_missing(Job::Lumberjack, Some("minecraft:stone_axe")));
-        assert!(!tool_missing(Job::Lumberjack, Some(LUMBERJACK_TOOL)));
-        assert!(!tool_missing(Job::Farmer, Some(FARMER_TOOL)));
+        assert!(tool_missing_at(
+            Job::Lumberjack,
+            Some("minecraft:stone_axe"),
+            1
+        ));
+        assert!(!tool_missing_at(Job::Lumberjack, Some(LUMBERJACK_TOOL), 1));
+        assert!(!tool_missing_at(Job::Farmer, Some(FARMER_TOOL), 1));
         assert!(
-            !tool_missing(Job::Unemployed, None),
+            !tool_missing_at(Job::Unemployed, None, 1),
             "a citizen with no job asks for no tool"
         );
     }
@@ -3859,16 +3984,16 @@ mod tests {
     #[test]
     fn job_info_reports_the_hand() {
         assert_eq!(
-            hand_status(Job::Lumberjack, Some(LUMBERJACK_TOOL)),
+            hand_status_at(Job::Lumberjack, Some(LUMBERJACK_TOOL), 1),
             "holding minecraft:iron_axe"
         );
-        assert_eq!(hand_status(Job::Lumberjack, None), "holding nothing");
+        assert_eq!(hand_status_at(Job::Lumberjack, None, 1), "holding nothing");
         assert_eq!(
-            hand_status(Job::Lumberjack, Some("minecraft:stick")),
+            hand_status_at(Job::Lumberjack, Some("minecraft:stick"), 1),
             "holding minecraft:stick, not minecraft:iron_axe"
         );
         assert_eq!(
-            hand_status(Job::Unemployed, Some("minecraft:stick")),
+            hand_status_at(Job::Unemployed, Some("minecraft:stick"), 1),
             "no tool"
         );
     }
@@ -4458,7 +4583,7 @@ mod tests {
         assert_eq!(Job::Guard.building(), Some(GUARD_HUT));
         assert_eq!(Job::Guard.building_label(), Some("guard tower"));
         assert_eq!(
-            Job::Guard.tool(),
+            Job::Guard.tool_at(1),
             Some(Tool {
                 job: Job::Guard,
                 item: GUARD_TOOL,
@@ -4579,7 +4704,7 @@ mod tests {
             "a cook eats the colony's meal like every worker"
         );
         assert_eq!(
-            Job::Cook.tool(),
+            Job::Cook.tool_at(1),
             None,
             "the dining hall's cook needs no hand tool in this slice"
         );
@@ -4642,7 +4767,7 @@ mod tests {
             "a carpenter eats the colony's meal like every worker"
         );
         assert_eq!(
-            Job::Sawmill.tool(),
+            Job::Sawmill.tool_at(1),
             None,
             "a crafter works from the store and its recipes, not a hand tool"
         );
@@ -4701,7 +4826,7 @@ mod tests {
             "a stonemason eats the colony's meal like every worker"
         );
         assert_eq!(
-            Job::Stonemason.tool(),
+            Job::Stonemason.tool_at(1),
             None,
             "a crafter works from the store and its recipes, not a hand tool"
         );
@@ -5174,7 +5299,7 @@ mod tests {
         assert_eq!(Job::Deliveryman.building_label(), Some("courier's hut"));
         assert_eq!(Job::Deliveryman.delay(), Some(DELIVERYMAN_DELAY_TICKS));
         assert_eq!(
-            Job::Deliveryman.tool(),
+            Job::Deliveryman.tool_at(1),
             None,
             "the courier carries items, it needs no trade tool"
         );

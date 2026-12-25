@@ -216,7 +216,9 @@
 # `0/8 built, level 1`, so a builder that never built passes the inverted leg and fails the normal
 # one; `SELFTEST=builder` sets it. BUILDER_HUT_SELFTEST=1 flips W's building read: after the
 # Builder's Hut stands, `job info Hana` must still read `builder's hut missing`; `SELFTEST=builder_hut`
-# sets it. RAID_SELFTEST=1 flips X's cleared read: after the last raider
+# sets it. BUILDER_TOOL_SELFTEST=1 flips W2's held read: after the courier delivered the hammer,
+# `job info Hana` must still read `holding nothing`; `SELFTEST=builder_tool` sets it.
+# RAID_SELFTEST=1 flips X's cleared read: after the last raider
 # the colony must still read `raid 3/3`, so a port that never ran the raid passes the inverted leg
 # and fails the normal one; `SELFTEST=raid` sets it.
 # REQUESTS_SELFTEST=1 flips Y's cancel read: after a click on the request GUI's row it must still
@@ -296,6 +298,7 @@ LEVEL_SELFTEST=${LEVEL_SELFTEST:-0}
 GUARDLEVEL_SELFTEST=${GUARDLEVEL_SELFTEST:-0}
 BUILDER_SELFTEST=${BUILDER_SELFTEST:-0}
 BUILDER_HUT_SELFTEST=${BUILDER_HUT_SELFTEST:-0}
+BUILDER_TOOL_SELFTEST=${BUILDER_TOOL_SELFTEST:-0}
 RAID_SELFTEST=${RAID_SELFTEST:-0}
 REQUESTS_SELFTEST=${REQUESTS_SELFTEST:-0}
 CITIZEN_SELFTEST=${CITIZEN_SELFTEST:-0}
@@ -321,6 +324,7 @@ WAREHOUSE_MENU_SELFTEST=${WAREHOUSE_MENU_SELFTEST:-0}
 [ "$SELFTEST" != guardlevel ] || GUARDLEVEL_SELFTEST=1
 [ "$SELFTEST" != builder ] || BUILDER_SELFTEST=1
 [ "$SELFTEST" != builder_hut ] || BUILDER_HUT_SELFTEST=1
+[ "$SELFTEST" != builder_tool ] || BUILDER_TOOL_SELFTEST=1
 [ "$SELFTEST" != raid ] || RAID_SELFTEST=1
 [ "$SELFTEST" != requests ] || REQUESTS_SELFTEST=1
 [ "$SELFTEST" != citizen ] || CITIZEN_SELFTEST=1
@@ -2417,6 +2421,12 @@ builder_level() {
 }
 builder_reads_4() { [ "$(builder_progress)" = 4 ]; }
 builder_done() { [ "$(builder_progress)" = 8 ] && [ "$(builder_level)" = 2 ]; }
+hana_holds_hammer() {
+    say "minecolonies job info Hana"
+    local job_line
+    job_line=$(line "Hana: job") || return 1
+    grep -q "holding minecolonies:builder_hammer" <<<"$job_line"
+}
 
 # The builder (slice 18; its own Builder's Hut carried in slice 31): the builder raises the
 # colony's standing huts from its own Builder's Hut, like every other working job. One work step takes one wall block
@@ -2491,6 +2501,9 @@ builder_job() {
     fi
     grep -q "0/8 built, level 1" <<<"$job_line" \
         || fail "the builder does not read 0/8 built at level 1: $job_line"
+    # At Builder's Hut level 1 the builder asks for its own stone-tier hammer (the jar's
+    # `com.minecolonies.coremod.info.builder.1` tool-tier table).
+    expect_request "Hana needs minecolonies:builder_hammer"
     # The counterfactual: an EMPTY chest cannot build, so the ring stays empty and the level 1.
     ctl wait 200 >/dev/null
     job_line=$(job_info Hana)
@@ -2498,6 +2511,13 @@ builder_job() {
         || fail "the builder built with an empty chest: $job_line"
     ring_absent "$hut_x" "$hut_y" "$hut_z" || fail "a wall block appeared with an empty chest"
     echo "  with an empty chest the hut reads 0/8 built, level 1, and its ring is empty" >&2
+    # The builder takes its hammer from the store beside the site before it can build.
+    ctl container "$chest_x" "$hut_y" "$hut_z" minecolonies:builder_hammer 1 >/dev/null
+    if ! await_ticks 600 40 hana_holds_hammer; then
+        info
+        fail "the builder never took its hammer from the store"
+    fi
+    echo "  the builder holds minecolonies:builder_hammer and can build" >&2
     # Four wall blocks: the ring's first half; the chest is empty again after them, so the
     # half-way read cannot race the fifth block.
     ctl container "$chest_x" "$hut_y" "$hut_z" minecolonies:blockhutguardtower 4 >/dev/null
@@ -3690,6 +3710,126 @@ cook_walk_job() {
     fi
 }
 
+# The builder's own request, tool tier and courier delivery (slice 32, from the jar's
+# `com.minecolonies.coremod.info.builder.1` and `BuildingBuilder`): the tool tier follows the
+# Builder's Hut level (0 wood/gold, 1 stone = minecolonies:builder_hammer, 2 iron = iron_axe,
+# 3 diamond, 4-5 enchanted/netherite). With a level-1 hut and an empty store, Hana asks for
+# minecolonies:builder_hammer; with no courier the request stays open over 400 ticks; once the
+# hammer is in the colony chest and a courier walks it over, `job info Hana` reads the hammer
+# held and `requests: none`. Raising the Builder's Hut to level 2 changes the tier to iron.
+# BUILDER_TOOL_SELFTEST=1 inverts the held read so a port that never requested it fails normal.
+builder_tool_job() {
+    echo "== W2: the builder's hut-level-gated tool request and its courier delivery =="
+    stand_by_the_hall
+    ctl command "execute in minecraft:the_end run kill @e[type=minecraft:item]" >/dev/null || true
+    # Park everyone so the one request this phase reads is Hana's builder tool.
+    local roster name job_line
+    roster=$(roster_names)
+    for name in $roster; do
+        say "minecolonies job assign $name unemployed" || true
+    done
+    ctl wait 20 >/dev/null
+    # Drain the parked assignments' replies (each reads "<name> is now the colony's unemployed."),
+    # so the first `line 'Hana is now'` below reads the new builder assignment, not a stale park.
+    line "the colony's unemployed" >/dev/null || true
+    # A fresh level-1 Builder's Hut (phase W broke it in survival) and an empty colony chest.
+    place "$BUILDER_X" "$BUILDER_Y" "$BUILDER_Z" minecolonies:blockhutbuilder
+    block_is "$BUILDER_X" "$BUILDER_Y" "$BUILDER_Z" minecolonies:blockhutbuilder \
+        || fail "the Builder's Hut did not place for the tool phase"
+    ctl command "execute in minecraft:the_end run setblock $CHEST_X $CHEST_Y $CHEST_Z minecraft:air" >/dev/null
+    ctl wait 2 >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=minecraft:item]" >/dev/null || true
+    must_setblock "$CHEST_X" "$CHEST_Y" "$CHEST_Z" minecraft:chest
+    # Hana stands beside its own hut, 19 blocks from the colony chest (past the 16-block worker
+    # store search), so only a courier can carry the tool over.
+    ctl command "execute in minecraft:the_end run tp @e[type=minecolonies:citizen,name=Hana] $((BUILDER_X + 1)).5 $BUILDER_Y $((BUILDER_Z)).5" >/dev/null
+    ctl command "execute in minecraft:the_end run item replace entity @e[type=minecolonies:citizen,name=Hana] weapon.mainhand with minecraft:air" >/dev/null
+    ctl wait 20 >/dev/null
+    assign_job Hana builder "Hana is now"
+    job_line=$(job_info Hana)
+    echo "  $job_line" >&2
+    grep -q "builder's hut present, level 1" <<<"$job_line" \
+        || fail "the Builder's Hut does not read level 1: $job_line"
+    grep -q "holding nothing" <<<"$job_line" \
+        || fail "Hana claims a hammer before taking one: $job_line"
+    expect_request "Hana needs minecolonies:builder_hammer"
+    echo "  at Builder's Hut level 1 with an empty store the builder requests its stone-tier hammer" >&2
+    # Counterfactual: 400 ticks with no hammer and no courier, the request stays open and the hand empty.
+    ctl wait 400 >/dev/null
+    expect_request "Hana needs minecolonies:builder_hammer"
+    job_line=$(job_info Hana)
+    grep -q "holding nothing" <<<"$job_line" \
+        || fail "Hana held a hammer with an empty store: $job_line"
+    echo "  over 400 ticks with no courier the request stays open and Hana holds nothing" >&2
+    # The hammer arrives in the colony chest, still out of Hana's 16-block reach: no courier,
+    # nothing moves (the counterfactual that the request cannot settle itself).
+    ctl container "$CHEST_X" "$CHEST_Y" "$CHEST_Z" minecolonies:builder_hammer 1 >/dev/null
+    ctl container "$CHEST_X" "$CHEST_Y" "$CHEST_Z" minecraft:bread 8 >/dev/null
+    ctl wait 200 >/dev/null
+    [ "$(chest_count minecolonies:builder_hammer)" = 1 ] \
+        || fail "the hammer left the chest with no courier employed"
+    expect_request "Hana needs minecolonies:builder_hammer"
+    echo "  with no courier the hammer stays in the colony chest and the request stays open" >&2
+    # The courier's hut stands from phase AD; top Eli up first (a courier no longer serves its own
+    # meal), then hire Eli as the courier and place it by the chest.
+    store_feed Eli
+    say "minecolonies job assign Eli deliveryman"
+    ctl wait 12 >/dev/null
+    line "Eli is now the colony's courier" >/dev/null || fail "Eli was not made the courier"
+    ctl command "execute in minecraft:the_end run tp @e[type=minecolonies:citizen,name=Eli] $((CHEST_X + 4)).5 $((FLOOR + 1)) 0.5" >/dev/null
+    ctl wait 20 >/dev/null
+    if [ "$BUILDER_TOOL_SELFTEST" = 1 ]; then
+        echo "$(selftest_marker) Hana must still hold nothing although the courier delivers the hammer"
+        ctl wait 2400 >/dev/null
+        [ "$(chest_count minecolonies:builder_hammer)" = 0 ] \
+            || fail "selftest: the courier never took the hammer from the chest"
+        say "minecolonies job info Hana"
+        job_line=$(line "Hana: job") || fail "selftest: no /job info line for Hana"
+        grep -q "holding nothing" <<<"$job_line" \
+            || fail "selftest: Hana holds the hammer, so the hand was written"
+        echo "  selftest: Hana reads holding nothing" >&2
+        return 0
+    fi
+    if ! await_ticks 3000 40 hana_holds_hammer; then
+        info
+        say "minecolonies job info Hana"
+        ctl container "$CHEST_X" "$CHEST_Y" "$CHEST_Z" | jq -c '[.slots[]? | select(. != null)]' >&2 || true
+        fail "the courier never carried the hammer to Hana"
+    fi
+    job_line=$(job_info Hana)
+    echo "  $job_line" >&2
+    [ "$(chest_count minecolonies:builder_hammer)" = 0 ] \
+        || fail "the hammer is in Hana's hand and in the chest at the same time"
+    if ! await_ticks 1200 40 requests_none; then
+        fail "Hana's hammer request is still open after delivery: $(requests_readout || true)"
+    fi
+    echo "  the courier delivered the hammer, Hana holds it and /minecolonies requests reads requests: none" >&2
+    # The hut-level-gated skill tier: raise the Builder's Hut itself from level 1 to level 2 by
+    # giving Hana eight of its own wall blocks in a chest beside it (the delivered hammer is in
+    # her hand). Upstream's table unlocks iron tools at hut level 2, so the request then becomes
+    # minecraft:iron_axe — the delivered stone hammer no longer satisfies the tier.
+    local builder_chest_x=$((BUILDER_X + 2)) builder_chest_z=$((BUILDER_Z + 1))
+    must_setblock "$builder_chest_x" "$BUILDER_Y" "$builder_chest_z" minecraft:chest
+    ctl container "$builder_chest_x" "$BUILDER_Y" "$builder_chest_z" minecolonies:blockhutbuilder 8 >/dev/null
+    ctl command "execute in minecraft:the_end run tp @e[type=minecolonies:citizen,name=Hana] $((BUILDER_X + 1)).5 $BUILDER_Y $((BUILDER_Z)).5" >/dev/null
+    if ! await_ticks 1200 40 builder_done; then
+        info
+        fail "the builder never raised its own hut to level 2"
+    fi
+    ring_is "$BUILDER_X" "$BUILDER_Y" "$BUILDER_Z" minecolonies:blockhutbuilder \
+        || fail "the Builder's Hut ring is not its own wall blocks"
+    job_line=$(job_info Hana)
+    echo "  $job_line" >&2
+    grep -q "builder's hut present, level 2" <<<"$job_line" \
+        || fail "the Builder's Hut does not read level 2: $job_line"
+    expect_request "Hana needs minecraft:iron_axe"
+    echo "  at Builder's Hut level 2 the tier-gated request is minecraft:iron_axe" >&2
+    say "minecolonies job assign Hana unemployed"
+    ctl wait 12 >/dev/null
+    say "minecolonies job assign Eli unemployed"
+    ctl wait 12 >/dev/null
+}
+
 # Every carried recipe, crafted the way it declares; every carried item read back; an unknown id
 # refused. The old `data/` was never exercised: a recipe that is never crafted is dead data.
 craft_and_items() {    echo "== N: the carried recipes craft, and the carried items are real ids =="
@@ -3743,6 +3883,7 @@ own_hunger_job
 warehouse_menu_job
 cook_serve_job
 cook_walk_job
+builder_tool_job
 
 # The finished colony as one rendered frame, in the same run and after every
 # assertion above: the town hall, the three huts and the mine from above the
@@ -3758,4 +3899,4 @@ if [ -n "${SHOT_DIR:-}" ]; then
         || echo "  screenshot refused; no frame captured" >&2
 fi
 
-echo "PASS: the town hall founded a persisted colony (name, owner, 64-block radius), a second hall was refused when too close (including 120 blocks across and 120 up) and when the owner had one already, a citizen joined, took the farmer's job, REQUESTED its scythe, took it from the colony's chest into its hand and harvested a mature crop and walked to the next, a citizen with no colony did nothing, the colony and its job survived quit and relaunch (the held scythe still in hand), a lumberjack with no axe in the colony requested one and left the whole tree standing until it was given one, then felled two whole four-log trees (leaves untouched, 4 logs in the colony's chest each, a sapling replanted only when the chest held one) while an unemployed citizen left its tree whole, and a miner with no pickaxe requested one and left the column whole until it was given one, then sank a 1x1 8-block shaft to the bedrock (bedrock and its neighbours untouched, 8 cobblestone in the chest) while an unemployed citizen left its column whole, both job buildings are the jobs' own (the lumberjack's hut refused, then seen, then missing once broken; the mine seen before the miner works), a hungry lumberjack asked the colony for a bread while its whole tree stood outside its reach, one bread from the colony's chest fed it, cleared the request and let it fell the tree, a guard with no tower was refused and, unarmed, left the hostile mob standing, then killed it with the sword from the colony's chest (job info counted the kill), a cook with no dining hall was refused while the wheat stayed, then with the hall baked three wheat into one bread (job info counted the meal) and an emptied store waited with no bread and the same request, a sawmill with no hut was refused while the log stayed, then with the sawmill placed turned one log into four planks (job info counted the craft) with an emptied store waiting and no planks and the same request, a stonemason with no hut was refused while the cobblestone and the sand stayed, then with the stonemason's hut placed turned the pair into one sandstone (job info counted the craft) and turned eight sandstone and an ender pearl into eight end stone (a seventh sandstone waited), then waited on a lone shard and turned cobblestone and a shard into prismarine, stone bricks and a shard into prismarine bricks and cobblestone and red sand into red sandstone (job info counted each), with an emptied store waiting and no sandstone and the same request, the colony's happiness fell by exactly one for a starving citizen and came back with its meal, a hut's claim grew the colony from 64 to 80 blocks and a hut twenty chunks out stopped at the 320-block maximum, a hut's level was saved on its marker and its claim re-derived from it (levels 2 and 3 kept the 80-block claim, level 4 widened it to 96, the guard tower's own table claimed 96 blocks at level 1 and 112 at level 2), a builder with an empty chest left a hut at 0/8 built and level 1, then placed the eight wall blocks of its ring from the colony's chest (job info read 4/8 built half-way and 8/8 built, level 2 at the end; the colony widened from 96 to 112 blocks), and all twelve carried recipes crafted their id and count in a real table with wrong-ingredient controls that crafted nothing, and a raid marched on the colony in three waves: three raiders stood while the colony read raid 1/3, the guard killed one and the colony counted it, each cleared wave brought the next (2/3, 3/3) and the last raider ended it with one happiness point less, and the request GUI listed Bo's open scythe request in a menu (title Requests, one row holding minecolonies:scythe), a click on that row cancelled it (the row emptied and /minecolonies requests read requests: none), and with no requests the same command opened the titled menu with no request rows, and the citizen's own request window listed Bo's scythe request in the titled menu, cancelled it on a click (the row emptied and the colony read no request), and opened with no rows once Bo had no request, and a crafting request made the sawmill turn the store's ingredients into Bo's missing scythe (the courier put it in Bo's hand, job info read it held and the request cleared) while one ingredient short left the request open and made nothing, and a dropped item inside the colony became a pickup request the courier took into the colony chest (the request read while its pickup delay held it, then cleared), while an ingot dropped outside the colony was left on the ground with no request, and a farmer whose colony chest stood outside its own 16-block search could not take its scythe itself (with no courier the scythe stayed in the chest and the request stayed open), until the colony's courier walked from the chest to it and put the scythe in its hand (the request cleared), and with the colony's chest empty the Warehouse served the courier instead: the scythe was taken from it and the request cleared, while an emptied Warehouse left the same request open over 400 ticks, and a hungry farmer 24 blocks from the colony's bread could not serve itself (with no courier the bread stayed, it read 0/60 hungry and its request stayed open), until the courier delivered the meal and it ate it (a non-zero saturation and no request left), and a courier driven to hunger could not serve itself (no second courier: the bread stayed, it read 0/60 hungry and its request stayed open over 400 ticks), until the colony's other courier delivered the meal and it ate it (a non-zero saturation and no request left), and the Warehouse's own storage window opened on a right click (titled Warehouse with its 27 rack slots), a bread moved from the inventory into rack slot 300 was asserted through the block's container, survived closing and re-opening the window (the re-opened window showing it), and moved back out (the container empty again) while the courier's hut read present, and the dining hall's cook served a hungry citizen from the colony's store: with no cook the bread stayed and the request stayed open over 400 ticks, then the cook fed it (a non-zero saturation) and the request cleared, while the courier's hut still read present, and the dining hall's cook walked 24 blocks to the hungry citizen it serves: over 200 ticks the citizen stayed hungry and the bread stayed in the pantry, then ctl entities read the cook within 2.5 blocks of it, the cook served the bread, the citizen ate it and the request cleared, and the Builder's Hut is the builder's own building: the assignment was refused by name with none standing, placing it let Hana take the builder job with `builder's hut present`, the ring build still raised the guard tower with the Builder's Hut standing, and a survival break dropped its own item and left `builder's hut missing`"
+echo "PASS: the town hall founded a persisted colony (name, owner, 64-block radius), a second hall was refused when too close (including 120 blocks across and 120 up) and when the owner had one already, a citizen joined, took the farmer's job, REQUESTED its scythe, took it from the colony's chest into its hand and harvested a mature crop and walked to the next, a citizen with no colony did nothing, the colony and its job survived quit and relaunch (the held scythe still in hand), a lumberjack with no axe in the colony requested one and left the whole tree standing until it was given one, then felled two whole four-log trees (leaves untouched, 4 logs in the colony's chest each, a sapling replanted only when the chest held one) while an unemployed citizen left its tree whole, and a miner with no pickaxe requested one and left the column whole until it was given one, then sank a 1x1 8-block shaft to the bedrock (bedrock and its neighbours untouched, 8 cobblestone in the chest) while an unemployed citizen left its column whole, both job buildings are the jobs' own (the lumberjack's hut refused, then seen, then missing once broken; the mine seen before the miner works), a hungry lumberjack asked the colony for a bread while its whole tree stood outside its reach, one bread from the colony's chest fed it, cleared the request and let it fell the tree, a guard with no tower was refused and, unarmed, left the hostile mob standing, then killed it with the sword from the colony's chest (job info counted the kill), a cook with no dining hall was refused while the wheat stayed, then with the hall baked three wheat into one bread (job info counted the meal) and an emptied store waited with no bread and the same request, a sawmill with no hut was refused while the log stayed, then with the sawmill placed turned one log into four planks (job info counted the craft) with an emptied store waiting and no planks and the same request, a stonemason with no hut was refused while the cobblestone and the sand stayed, then with the stonemason's hut placed turned the pair into one sandstone (job info counted the craft) and turned eight sandstone and an ender pearl into eight end stone (a seventh sandstone waited), then waited on a lone shard and turned cobblestone and a shard into prismarine, stone bricks and a shard into prismarine bricks and cobblestone and red sand into red sandstone (job info counted each), with an emptied store waiting and no sandstone and the same request, the colony's happiness fell by exactly one for a starving citizen and came back with its meal, a hut's claim grew the colony from 64 to 80 blocks and a hut twenty chunks out stopped at the 320-block maximum, a hut's level was saved on its marker and its claim re-derived from it (levels 2 and 3 kept the 80-block claim, level 4 widened it to 96, the guard tower's own table claimed 96 blocks at level 1 and 112 at level 2), a builder with an empty chest left a hut at 0/8 built and level 1, then placed the eight wall blocks of its ring from the colony's chest (job info read 4/8 built half-way and 8/8 built, level 2 at the end; the colony widened from 96 to 112 blocks), and all twelve carried recipes crafted their id and count in a real table with wrong-ingredient controls that crafted nothing, and a raid marched on the colony in three waves: three raiders stood while the colony read raid 1/3, the guard killed one and the colony counted it, each cleared wave brought the next (2/3, 3/3) and the last raider ended it with one happiness point less, and the request GUI listed Bo's open scythe request in a menu (title Requests, one row holding minecolonies:scythe), a click on that row cancelled it (the row emptied and /minecolonies requests read requests: none), and with no requests the same command opened the titled menu with no request rows, and the citizen's own request window listed Bo's scythe request in the titled menu, cancelled it on a click (the row emptied and the colony read no request), and opened with no rows once Bo had no request, and a crafting request made the sawmill turn the store's ingredients into Bo's missing scythe (the courier put it in Bo's hand, job info read it held and the request cleared) while one ingredient short left the request open and made nothing, and a dropped item inside the colony became a pickup request the courier took into the colony chest (the request read while its pickup delay held it, then cleared), while an ingot dropped outside the colony was left on the ground with no request, and a farmer whose colony chest stood outside its own 16-block search could not take its scythe itself (with no courier the scythe stayed in the chest and the request stayed open), until the colony's courier walked from the chest to it and put the scythe in its hand (the request cleared), and with the colony's chest empty the Warehouse served the courier instead: the scythe was taken from it and the request cleared, while an emptied Warehouse left the same request open over 400 ticks, and a hungry farmer 24 blocks from the colony's bread could not serve itself (with no courier the bread stayed, it read 0/60 hungry and its request stayed open), until the courier delivered the meal and it ate it (a non-zero saturation and no request left), and a courier driven to hunger could not serve itself (no second courier: the bread stayed, it read 0/60 hungry and its request stayed open over 400 ticks), until the colony's other courier delivered the meal and it ate it (a non-zero saturation and no request left), and the Warehouse's own storage window opened on a right click (titled Warehouse with its 27 rack slots), a bread moved from the inventory into rack slot 300 was asserted through the block's container, survived closing and re-opening the window (the re-opened window showing it), and moved back out (the container empty again) while the courier's hut read present, and the dining hall's cook served a hungry citizen from the colony's store: with no cook the bread stayed and the request stayed open over 400 ticks, then the cook fed it (a non-zero saturation) and the request cleared, while the courier's hut still read present, and the dining hall's cook walked 24 blocks to the hungry citizen it serves: over 200 ticks the citizen stayed hungry and the bread stayed in the pantry, then ctl entities read the cook within 2.5 blocks of it, the cook served the bread, the citizen ate it and the request cleared, and the Builder's Hut is the builder's own building: the assignment was refused by name with none standing, placing it let Hana take the builder job with `builder's hut present`, the ring build still raised the guard tower with the Builder's Hut standing, and a survival break dropped its own item and left `builder's hut missing`, and the builder's own hut-level-gated tool request: at Builder's Hut level 1 `/minecolonies requests` read `1 request: Hana needs minecolonies:builder_hammer`, the request stayed open over 400 ticks with no courier and over 200 more ticks with the hammer in the colony chest but no courier, then the courier carried the hammer into Hana's hand with `requests: none`, and raising the Builder's Hut to level 2 changed the request to `minecraft:iron_axe`"

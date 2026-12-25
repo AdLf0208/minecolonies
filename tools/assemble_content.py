@@ -99,6 +99,12 @@ def data_files() -> dict[str, bytes]:
     out[f"data/{MOD}/horizon/item/scythe.json"] = j(
         {"template": "minecraft:iron_hoe", "components": {"minecraft:max_damage": 250}}
     )
+    # The builder's stone-tier hammer (`com.minecolonies.coremod.info.builder.1`): the jar's
+    # assistant hammers are player tools with ARR art, so this is a regenerated item over the
+    # vanilla stone axe template.
+    out[f"data/{MOD}/horizon/item/builder_hammer.json"] = j(
+        {"template": "minecraft:stone_axe", "components": {"minecraft:max_damage": 250}}
+    )
     # The citizen is a living type over the villager class, with the citizen's health
     # (`CitizenConstants.BASE_MAX_HEALTH = 20`).
     out[f"data/{MOD}/horizon/entity_type/citizen.json"] = j(
@@ -114,6 +120,7 @@ def data_files() -> dict[str, bytes]:
             "items": [
                 *(f"{MOD}:{hut}" for hut in HUTS),
                 f"{MOD}:scythe",
+                f"{MOD}:builder_hammer",
             ],
         }
     )

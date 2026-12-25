@@ -39,12 +39,12 @@ use crate::runtime::{
     TOWN_HALL, TownHall, Value, WHEAT, WHEAT_MAX_AGE, WHEAT_REPLANT_AGE, build_step,
     builder_status, builder_step, claim_range_at, claimed_size, clamp_size, colony_fields,
     colony_from_fields, colony_tag, cook_bake, crafted_status, default_name, farmer_step,
-    founding_refusal, grows_a_sapling, guard_step, guard_target, hand_status, happiness_status,
+    founding_refusal, grows_a_sapling, guard_step, guard_target, hand_status_at, happiness_status,
     hire_refusal, horizontal_distance, hut_for, hut_menu, is_hungry, is_hut, is_log,
     job_of_building, level_suffix, lumberjack_step, may_manage, meals_status, miner_next, pack_pos,
     radius_blocks, read_colony_tag, requests_line, requests_status, ring_pos, sapling_for,
     saturation_status, sawmill_craft, should_work, size_change_line, stonemason_recipe,
-    tool_missing, tree_at, unpack_pos, upgraded_level,
+    tool_missing_at, tree_at, unpack_pos, upgraded_level,
 };
 use crate::runtime::{Store, WAREHOUSE_HUT, WAREHOUSE_MENU_ID, WAREHOUSE_SLOTS, delivery_stores};
 
@@ -2018,9 +2018,14 @@ fn step_job(
     // A job's rule needs its trade tool in the citizen's hand. Without it the worker asks the
     // colony for one — the request — and does not work; the tool is taken from the colony's
     // store at the level's end (`Pickup`), and the request is settled when it is in the hand.
-    if let Some(tool) = job.tool() {
+    // The builder's tool tier follows its own hut's level (the jar's builder restrictions guide).
+    let hut_level = job
+        .building()
+        .and_then(|building| building_level(host, colony, building))
+        .unwrap_or(0);
+    if let Some(tool) = job.tool_at(hut_level) {
         let held = held_item(&*host, entity);
-        if tool_missing(job, held.as_deref()) {
+        if tool_missing_at(job, held.as_deref(), hut_level) {
             // A tool the colony carries a recipe for is asked for as a crafting request
             // (`StandardRequests$AbstractCraftingRequest`), the rest as a plain tool request;
             // a worker whose own store search finds nothing asks for a delivery instead.
@@ -3251,7 +3256,7 @@ fn info_of(host: &mut dyn ServerHost, player: PlayerRef, event: &RunModCommandEv
             crate::runtime::building_status(citizen.job, building),
             level_suffix(level),
             ring_suffix,
-            hand_status(citizen.job, held.as_deref())
+            hand_status_at(citizen.job, held.as_deref(), level.unwrap_or(0))
         ),
     );
 }
@@ -3314,7 +3319,11 @@ fn reconcile_requests(host: &mut dyn ServerHost, level: LevelRef, colony: &mut C
             Some(at) => colony_chest(host, level, store_origin(job, at, hall), colony).is_some(),
             None => false,
         };
-        match job.tool() {
+        let hut_level = job
+            .building()
+            .and_then(|building| building_level(host, colony, building))
+            .unwrap_or(0);
+        match job.tool_at(hut_level) {
             Some(tool) if citizen_hand(host, &id).as_deref() != Some(tool.item) => {
                 let need = crate::runtime::worker_request_kind(
                     job,

@@ -11,6 +11,7 @@
   "block.minecolonies.blockhuttownhall": "Town Hall",
   "block.minecolonies.blockhutwarehouse": "Warehouse",
   "entity.minecolonies.citizen": "Citizen",
+  "item.minecolonies.builder_hammer": "Builder's Hammer",
   "item.minecolonies.scythe": "Scythe",
   "itemGroup.minecolonies": "MineColonies"
 }

@@ -4,8 +4,8 @@
 MineColonies' code is GPL-3.0, but `assets/minecolonies/**` in its jar is **All Rights
 Reserved** (`assets/minecolonies/LICENSE`, 19 bytes). Not one upstream texture, model or lang
 file is read or copied here: only the mod's **ids** (`blockhuttownhall`, `blockhutfarmer`,
-`scythe`, `citizen`) and the **shapes** the real models suggest are followed, and every pixel
-comes from the palette below.
+`scythe`, `builder_hammer`, `citizen`) and the **shapes** the real models suggest are followed,
+and every pixel comes from the palette below.
 
 The output is deterministic: the PNGs are written with stored (uncompressed) deflate blocks, so
 the same palette always gives the same bytes, and `--check` re-renders into a temp folder and
@@ -348,6 +348,23 @@ def scythe_texture() -> bytes:
     return png(16, 16, pixels)
 
 
+def builder_hammer_texture() -> bytes:
+    """A stone hammer across the sprite: a wide grey head over a wooden handle."""
+    pixels = []
+    for y in range(16):
+        for x in range(16):
+            on_head = 2 <= y <= 6 and 3 <= x <= 12
+            on_handle = x in (7, 8) and 5 <= y < 15
+            if on_head:
+                colour = rgba("scythe_blade")
+            elif on_handle:
+                colour = rgba("scythe_handle")
+            else:
+                colour = TRANSPARENT
+            pixels.append(colour)
+    return png(16, 16, pixels)
+
+
 def citizen_texture() -> bytes:
     """A flat placeholder skin: a shirt below, skin above.
 
@@ -427,6 +444,7 @@ def files() -> dict[str, bytes]:
     out["assets/minecolonies/textures/block/blockhutbuilder.png"] = builder_texture()
     out["assets/minecolonies/textures/block/blockhutwarehouse.png"] = warehouse_texture()
     out["assets/minecolonies/textures/item/scythe.png"] = scythe_texture()
+    out["assets/minecolonies/textures/item/builder_hammer.png"] = builder_hammer_texture()
     out["assets/minecolonies/textures/entity/citizen.png"] = citizen_texture()
 
     out["assets/minecolonies/models/block/blockhuttownhall.json"] = defj(
@@ -496,6 +514,9 @@ def files() -> dict[str, bytes]:
         {"parent": "minecolonies:block/blockhutwarehouse"}
     )
     out["assets/minecolonies/models/item/scythe.json"] = defj(cross("minecolonies:item/scythe"))
+    out["assets/minecolonies/models/item/builder_hammer.json"] = defj(
+        cross("minecolonies:item/builder_hammer")
+    )
 
     out["assets/minecolonies/blockstates/blockhuttownhall.json"] = defj(
         blockstate("minecolonies:block/blockhuttownhall")
@@ -565,6 +586,9 @@ def files() -> dict[str, bytes]:
         item_definition("minecolonies:item/blockhutwarehouse")
     )
     out["assets/minecolonies/items/scythe.json"] = defj(item_definition("minecolonies:item/scythe"))
+    out["assets/minecolonies/items/builder_hammer.json"] = defj(
+        item_definition("minecolonies:item/builder_hammer")
+    )
 
     # Our own words, our own file: the ids are the mod's, the names are written here.
     out["assets/minecolonies/lang/en_us.json"] = defj(
@@ -581,6 +605,7 @@ def files() -> dict[str, bytes]:
             "block.minecolonies.blockhutbuilder": "Builder's Hut",
             "block.minecolonies.blockhutwarehouse": "Warehouse",
             "item.minecolonies.scythe": "Scythe",
+            "item.minecolonies.builder_hammer": "Builder's Hammer",
             "entity.minecolonies.citizen": "Citizen",
             "itemGroup.minecolonies": "MineColonies",
         }
